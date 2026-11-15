@@ -17,6 +17,7 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const MAX_TEAMS = 8;
 const NEWS_TTL = 15 * MINUTE;
+const TEAM_NEWS_COUNT = 3; // headlines shown for an out-of-season team
 const DEFAULT_TIMEZONE = "America/New_York";
 
 // Best-effort cache inside this Worker instance. Cloudflare may run several
@@ -80,13 +81,13 @@ async function localTeam({ league, abbr }, now) {
     // Team news first; if that feed fails, fall back to league news.
     try {
       team.news = await remember(`team-news:${team.key}`, NEWS_TTL, () =>
-        getTeamNews(team.fullName ?? team.name),
+        getTeamNews(team.fullName ?? team.name, TEAM_NEWS_COUNT),
       );
     } catch {
       try {
         team.news = await remember(`league-news:${league}`, NEWS_TTL, () =>
           getLeagueNews(league),
-        ).then((items) => items.slice(0, 5));
+        ).then((items) => items.slice(0, TEAM_NEWS_COUNT));
       } catch {
         // Show the team without news.
       }
@@ -197,7 +198,7 @@ function json(body, status = 200) {
 async function sports(env, ctx) {
   const teams = parseTeams(env.TEAMS);
   const id = [
-    "v2",
+    "v3",
     teams.map((t) => t.key).join(","),
     env.FEATURED_LEAGUE ?? "",
     env.TIMEZONE ?? "",

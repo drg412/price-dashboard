@@ -221,6 +221,22 @@ a:focus-visible {
   gap: 16px 24px;
 }
 
+.sports {
+  container-type: inline-size;
+}
+
+/* When the teams stack in one column (phone, narrow window), shade every
+   second team so the blocks are easy to tell apart. 29.5rem is the width at
+   which the grid above fits a second column. */
+@container (max-width: 29.49rem) {
+  .team:nth-child(even) {
+    margin: 0 -12px;
+    padding: 12px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+}
+
 .team-name {
   font-weight: 600;
 }

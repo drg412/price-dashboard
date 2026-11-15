@@ -19,4 +19,4 @@ Private, multi-device price-tracking dashboard. Full plan, decisions and phases:
 - Account signup and Access settings in the Cloudflare dashboard are done by the owner; ask when a step needs them.
 
 ## Current step
-The placeholder page is deployed through Workers, behind Access, and verified on phone and PC. Next (Plan.md → Hosting → First task): confirm the Cloudflare build can read the private data repo using a read-only token stored as a build secret.
+Hosting is done: the placeholder page is deployed through Workers, behind Access, verified on phone and PC, and the Cloudflare build reads the private data repo (`scripts/fetch_private_data.py`, build secret `DATA_REPO_TOKEN`). Next: Plan.md → Phase 1 (header: clock, weather, calendar, price status; sports scores last).

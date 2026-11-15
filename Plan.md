@@ -17,18 +17,20 @@ Standalone project. Not built on or tied to any other project.
 | Amazon | camelcamelcamel per-product RSS feeds first; Keepa free alerts as backup; paid Amazon data API only if needed |
 | Home Depot / Lowe's | Not scraped directly (Akamai blocks it). Read via a search/shopping API later; treat stock as a hint |
 | Language / tooling | Python, standard library where possible, Ruff for formatting and linting |
-| Hosting | Cloudflare Pages behind Cloudflare Access (email one-time-code login) |
+| Hosting | Cloudflare Workers (static assets) behind Cloudflare Access (email one-time-code login) |
 | Public vs. private | Code in a public, open-source repo; watchlist and price history in a private repo |
 | Test items | Tone RH3VHS (eBay), a Ko-ken item (Shopify), Knipex Cobra 87 01 250 (camelcamelcamel), Beelink EQ14 N150 16GB/500GB (Shopify + Amazon), Teknor Apex Zero-G 6 ft leader hose (structured data) |
 | Alerts | None — items at or below target are highlighted on the dashboard |
 | Header calendar | Static month grid with today highlighted; no events |
-| Sports scores | ESPN public scoreboard endpoints via a cached Cloudflare Pages Function |
+| Sports scores | ESPN public scoreboard endpoints via a cached route in the Cloudflare Worker |
 
 ---
 
 ## Hosting (decided)
 
-**Cloudflare Pages + Cloudflare Access.** Pages deploys the static site from GitHub on every push; Access puts a login wall in front of it (email one-time code). Zero Trust's free tier covers up to 50 users.
+**Cloudflare Workers (static assets) + Cloudflare Access.** Cloudflare builds and deploys the `site/` folder from GitHub on every push (`wrangler.jsonc` names the folder); Access puts a login wall in front of it (email one-time code). Zero Trust's free tier covers up to 50 users.
+
+Originally planned on Cloudflare Pages. Switched on 2026-11-15, before anything was deployed, because the dashboard now labels Pages the legacy workflow and steers new projects to Workers.
 
 Alternatives considered and rejected:
 - GitHub Pages from a private repo (paid GitHub Pro) — the site itself is still public; access-controlled Pages needs GitHub Enterprise Cloud.
@@ -41,8 +43,8 @@ Alternatives considered and rejected:
 
 GitHub Actions is free for public repos; private repos get 2,000 free minutes/month, far more than a few short runs a day need.
 
-**First task:** deploy a placeholder page through Pages + Access end to end.
-- [ ] Protect the free `*.pages.dev` address with Access — no custom domain needed. Per Cloudflare's docs: enable the access policy in the Pages project settings, then edit the Access application's hostname to remove the wildcard (`*`) so it covers the main `*.pages.dev` address, then re-enable the policy for previews. Check afterward that two Access policies exist (main address + previews)
+**First task:** deploy a placeholder page through Workers + Access end to end.
+- [ ] Protect the free `*.workers.dev` address with Access — no custom domain needed. In the Worker's Settings → Domains & Routes, enable Cloudflare Access on the `workers.dev` address, then check in Zero Trust that the Access policy allows only the owner's email. Preview addresses are turned off in `wrangler.jsonc`, so there is only one address to protect
 - [ ] Confirm login works on phone and PC
 - [ ] Confirm the build can read the private data repo (deploy key or token stored as a secret)
 
@@ -137,7 +139,7 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
     - Free, no API key, one consistent format across NFL, NHL, MLB, NBA, college and more
     - Unofficial: found by reverse-engineering ESPN's apps, no support, can change without notice
   - **Mitigations:**
-    - Fetch through a small Cloudflare Pages Function, not straight from the browser — avoids cross-site browser restrictions and lets responses be cached
+    - Fetch through a small route in the Cloudflare Worker, not straight from the browser — avoids cross-site browser restrictions and lets responses be cached
     - Cache ~1 minute during games, longer otherwise, so ESPN sees a handful of requests, not one per page view
     - Keep all ESPN-specific code in one adapter file, so swapping sources means changing one file
   - **Fallbacks if ESPN breaks:** TheSportsDB (free, ~100 requests/minute, live data delayed ~5–10 minutes) or API-SPORTS (free tier ~100 requests/day)
@@ -199,4 +201,4 @@ On-demand research: enter a query (e.g. "3/8 drive ratchet, include Japanese bra
 
 ## Open questions
 
-None right now. Next step: the placeholder deploy through Cloudflare Pages + Access.
+None right now. Next step: the placeholder deploy through Cloudflare Workers + Access.

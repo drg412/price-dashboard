@@ -1,0 +1,15 @@
+// Cloudflare Workers configuration. The site is a folder of static files
+// served as Worker "assets"; there is no Worker code yet.
+{
+  // Must match the Worker's name in the Cloudflare dashboard.
+  "name": "price-dashboard",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./site"
+  },
+  // Serve on the free *.workers.dev address (protected by Cloudflare Access).
+  "workers_dev": true,
+  // No per-version preview addresses: each one would be another hostname
+  // that needs its own login wall.
+  "preview_urls": false
+}

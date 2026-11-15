@@ -15,8 +15,8 @@ Private, multi-device price-tracking dashboard. Full plan, decisions and phases:
 - Watchlist and price history live in a separate private repo. Never commit personal data, API keys, or tokens here; use GitHub Actions secrets.
 
 ## Hosting
-- Cloudflare Pages, protected by Cloudflare Access (email one-time code) on the free `*.pages.dev` address. No custom domain.
+- Cloudflare Workers serving `site/` as static assets (`wrangler.jsonc`), protected by Cloudflare Access (email one-time code) on the free `*.workers.dev` address. No custom domain. Not Cloudflare Pages, which Cloudflare now labels legacy.
 - Account signup and Access settings in the Cloudflare dashboard are done by the owner; ask when a step needs them.
 
 ## Current step
-Placeholder deploy (Plan.md → Hosting → First task): a "coming soon" page deployed through Pages, behind Access, verified on phone, PC and a private browser window.
+Placeholder deploy (Plan.md → Hosting → First task): a "coming soon" page deployed through Workers, behind Access, verified on phone, PC and a private browser window.

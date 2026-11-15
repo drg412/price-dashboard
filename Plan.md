@@ -45,7 +45,7 @@ GitHub Actions is free for public repos; private repos get 2,000 free minutes/mo
 
 **First task:** deploy a placeholder page through Workers + Access end to end.
 - [x] Protect the free `*.workers.dev` address with Access — no custom domain needed. Done 2026-11-15: in the Worker's "Manage Worker access" dialog, scope **All traffic**, preconfigured policy **Cloudflare account** (only members of the owner's Cloudflare account; never "Email domain"), session length 7 days (the maximum). Needed a one-time Zero Trust signup on the Free plan, which asks for a payment method. Checked: a request with no login is redirected to the Access login page and receives none of the site. Preview addresses are turned off in `wrangler.jsonc`, so there is only one address to protect
-- [ ] Confirm login works on phone and PC
+- [x] Confirm login works on phone and PC (done 2026-11-15; both show "Login wall: signed in")
 - [ ] Confirm the build can read the private data repo (deploy key or token stored as a secret)
 
 ---

@@ -19,4 +19,4 @@ Private, multi-device price-tracking dashboard. Full plan, decisions and phases:
 - Account signup and Access settings in the Cloudflare dashboard are done by the owner; ask when a step needs them.
 
 ## Current step
-Placeholder deploy (Plan.md → Hosting → First task): a "coming soon" page deployed through Workers, behind Access, verified on phone, PC and a private browser window.
+The placeholder page is deployed through Workers, behind Access, and verified on phone and PC. Next (Plan.md → Hosting → First task): confirm the Cloudflare build can read the private data repo using a read-only token stored as a build secret.

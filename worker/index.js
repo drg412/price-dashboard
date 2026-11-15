@@ -1,0 +1,254 @@
+// The Worker runs only for requests that match no file in site/. It serves
+// /api/sports; everything else falls through to the static site's 404.
+//
+// /api/sports answers with:
+//   {
+//     updated, refresh_seconds,
+//     teams: [...],     // local teams: scores in season, news out of season
+//     featured: {       // one league: today's games, or news if there are none
+//       league: "NFL", games: [...], news: [...]
+//     } | null
+//   }
+
+import { getDayGames, getLeagueNews, getTeam, isSupportedLeague } from "./espn.js";
+import { getTeamNews } from "./news.js";
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const MAX_TEAMS = 8;
+const NEWS_TTL = 15 * MINUTE;
+const DEFAULT_TIMEZONE = "America/New_York";
+
+// Best-effort cache inside this Worker instance. Cloudflare may run several
+// instances and discard any of them, so the shared Cache API is used as well.
+const memory = new Map();
+
+// News changes slowly, so it keeps its own longer-lived entries; scores can
+// then refresh every minute during a game without re-fetching headlines.
+async function remember(key, ttl, load) {
+  const hit = memory.get(key);
+  if (hit && hit.expires > Date.now()) {
+    return hit.body;
+  }
+  try {
+    const body = await load();
+    memory.set(key, { body, expires: Date.now() + ttl });
+    return body;
+  } catch (error) {
+    if (hit) {
+      return hit.body; // stale beats nothing
+    }
+    throw error;
+  }
+}
+
+function parseTeams(setting) {
+  return String(setting ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase().split(":"))
+    .filter(
+      ([league, abbr, ...rest]) =>
+        rest.length === 0 && isSupportedLeague(league) && /^[a-z]{2,4}$/.test(abbr ?? ""),
+    )
+    .slice(0, MAX_TEAMS)
+    .map(([league, abbr]) => ({ league, abbr, key: `${league}:${abbr}` }));
+}
+
+// The sports "day" as YYYYMMDD in the configured timezone. It rolls over at
+// 4 AM instead of midnight so a late game stays on screen until it ends.
+function sportsDay(timezone, now) {
+  const format = (zone) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(now - 4 * HOUR));
+  let day;
+  try {
+    day = format(timezone);
+  } catch {
+    day = format(DEFAULT_TIMEZONE);
+  }
+  return day.replaceAll("-", "");
+}
+
+async function localTeam({ league, abbr }, now) {
+  const team = await getTeam(league, abbr, now);
+  team.news = [];
+  if (team.offseason) {
+    // Team news first; if that feed fails, fall back to league news.
+    try {
+      team.news = await remember(`team-news:${team.key}`, NEWS_TTL, () =>
+        getTeamNews(team.fullName ?? team.name),
+      );
+    } catch {
+      try {
+        team.news = await remember(`league-news:${league}`, NEWS_TTL, () =>
+          getLeagueNews(league),
+        ).then((items) => items.slice(0, 5));
+      } catch {
+        // Show the team without news.
+      }
+    }
+  }
+  delete team.fullName;
+  return team;
+}
+
+async function featuredLeague(league, timezone, now) {
+  if (!isSupportedLeague(league)) {
+    return null;
+  }
+  const featured = { league: league.toUpperCase(), games: [], news: [] };
+  try {
+    featured.games = await getDayGames(league, sportsDay(timezone, now));
+  } catch {
+    featured.error = true;
+  }
+  if (featured.games.length === 0) {
+    try {
+      featured.news = await remember(`league-news:${league}`, NEWS_TTL, () =>
+        getLeagueNews(league),
+      );
+      delete featured.error;
+    } catch {
+      featured.error = true;
+    }
+  }
+  return featured;
+}
+
+// How long the answer stays fresh: a minute while a game is on or about to
+// start, five minutes on a game day, otherwise fifteen (the news interval).
+function refreshSeconds(teams, featured, now) {
+  let seconds = 15 * 60;
+  const soon = (date) => Date.parse(date) - now < 30 * MINUTE;
+
+  for (const team of teams) {
+    if (team.error) {
+      seconds = Math.min(seconds, 5 * 60);
+      continue;
+    }
+    const untilNext = team.next ? Date.parse(team.next.date) - now : Infinity;
+    const sinceLast = team.last ? now - Date.parse(team.last.date) : Infinity;
+    if (team.live || untilNext < 30 * MINUTE) {
+      seconds = Math.min(seconds, 60);
+    } else if (untilNext < 12 * HOUR || sinceLast < 8 * HOUR) {
+      seconds = Math.min(seconds, 5 * 60);
+    }
+  }
+
+  for (const game of featured?.games ?? []) {
+    if (game.state === "in" || (game.state === "pre" && soon(game.date))) {
+      seconds = Math.min(seconds, 60);
+    } else if (game.state === "pre") {
+      seconds = Math.min(seconds, 5 * 60);
+    }
+  }
+  if (featured?.error) {
+    seconds = Math.min(seconds, 5 * 60);
+  }
+  return seconds;
+}
+
+async function build(teams, env, previous) {
+  const now = Date.now();
+  const [featured, ...results] = await Promise.all([
+    featuredLeague(
+      String(env.FEATURED_LEAGUE ?? "").trim().toLowerCase(),
+      env.TIMEZONE || DEFAULT_TIMEZONE,
+      now,
+    ),
+    ...teams.map((team) =>
+      localTeam(team, now).catch(() => {
+        // Keep showing the last good answer for a team whose lookup failed.
+        const stale = previous?.teams.find((t) => t.key === team.key && !t.error);
+        return (
+          stale ?? {
+            key: team.key,
+            league: team.league.toUpperCase(),
+            name: team.abbr.toUpperCase(),
+            error: true,
+          }
+        );
+      }),
+    ),
+  ]);
+  return {
+    updated: new Date(now).toISOString(),
+    refresh_seconds: refreshSeconds(results, featured, now),
+    teams: results,
+    featured,
+  };
+}
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+async function sports(env, ctx) {
+  const teams = parseTeams(env.TEAMS);
+  const id = [
+    "v2",
+    teams.map((t) => t.key).join(","),
+    env.FEATURED_LEAGUE ?? "",
+    env.TIMEZONE ?? "",
+  ].join("|");
+
+  const cached = memory.get(id);
+  if (cached && cached.expires > Date.now()) {
+    return json(cached.body);
+  }
+
+  const edgeCache = typeof caches === "undefined" ? null : caches.default;
+  const cacheKey = `https://sports.cache.invalid/${encodeURIComponent(id)}`;
+  if (edgeCache) {
+    const hit = await edgeCache.match(cacheKey);
+    if (hit) {
+      const body = await hit.json();
+      const expires = Date.parse(body.updated) + body.refresh_seconds * 1000;
+      if (expires > Date.now()) {
+        memory.set(id, { body, expires });
+        return json(body);
+      }
+    }
+  }
+
+  const body = await build(teams, env, cached?.body);
+  memory.set(id, { body, expires: Date.now() + body.refresh_seconds * 1000 });
+  if (edgeCache) {
+    const stored = new Response(JSON.stringify(body), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `public, max-age=${body.refresh_seconds}`,
+      },
+    });
+    ctx.waitUntil(edgeCache.put(cacheKey, stored));
+  }
+  return json(body);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === "/api/sports") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      try {
+        return await sports(env, ctx);
+      } catch {
+        return json({ error: "Sports data unavailable" }, 502);
+      }
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

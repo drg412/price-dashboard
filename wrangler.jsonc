@@ -1,11 +1,23 @@
 // Cloudflare Workers configuration. The site is a folder of static files
-// served as Worker "assets"; there is no Worker code yet.
+// served as Worker "assets"; the Worker code only answers /api/* requests.
 {
   // Must match the Worker's name in the Cloudflare dashboard.
   "name": "price-dashboard",
   "compatibility_date": "2026-11-01",
+  "main": "worker/index.js",
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    // Local sports section: teams as league:abbreviation.
+    // Leagues: nfl, nhl, mlb, nba. In season a team shows scores; out of
+    // season it shows team news.
+    "TEAMS": "nfl:pit,nhl:pit,mlb:pit",
+    // League section: every game on a game day, league news otherwise.
+    "FEATURED_LEAGUE": "nfl",
+    // Decides which calendar day counts as "today" for the league section.
+    "TIMEZONE": "America/New_York"
   },
   // Serve on the free *.workers.dev address (protected by Cloudflare Access).
   "workers_dev": true,

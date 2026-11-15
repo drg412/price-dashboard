@@ -19,4 +19,7 @@ Private, multi-device price-tracking dashboard. Full plan, decisions and phases:
 - Account signup and Access settings in the Cloudflare dashboard are done by the owner; ask when a step needs them.
 
 ## Current step
-Hosting is done: the placeholder page is deployed through Workers, behind Access, verified on phone and PC, and the Cloudflare build reads the private data repo (`scripts/fetch_private_data.py`, build secret `DATA_REPO_TOKEN`). Phase 1 header is built except sports scores: clock, weather, calendar and price status in `site/`, with `scripts/build.py` (the Cloudflare build command) generating `site/config.json` and `site/data.json` from the private repo. Next: sports scores (Plan.md → Phase 1), which adds the first Worker code.
+Hosting is done: the placeholder page is deployed through Workers, behind Access, verified on phone and PC, and the Cloudflare build reads the private data repo (`scripts/fetch_private_data.py`, build secret `DATA_REPO_TOKEN`). Phase 1 (header) is built: clock, weather, calendar, price status, local sports and an NFL section. The page is in `site/`; `scripts/build.py` (the Cloudflare build command) generates `site/config.json` and `site/data.json` from the private repo; `worker/` serves `/api/sports` (ESPN-specific code only in `worker/espn.js`, team news feed only in `worker/news.js`). Next: Plan.md → Phase 2 (test items and fetchers).
+
+## Local preview
+- `python scripts/build.py`, then `npx wrangler@3 dev` (this PC's Node 20 is too old for Wrangler 4). `python -m http.server --directory site` also works but has no `/api/sports`.

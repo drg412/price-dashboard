@@ -282,6 +282,246 @@ async function refreshPrices() {
   );
 }
 
+/* ---------- Sports (/api/sports, served by the Worker) ---------- */
+
+// Headlines come from outside feeds: show them as text, and only link to
+// https addresses.
+function newsLink(item) {
+  const link = element("a", "", item.headline);
+  if (typeof item.url === "string" && item.url.startsWith("https://")) {
+    link.href = item.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  return link;
+}
+
+function newsList(items) {
+  const list = element("ul", "news");
+  for (const item of items) {
+    const entry = element("li");
+    const meta = [item.source, item.published ? timeAgo(item.published) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    entry.append(newsLink(item), element("span", "news-meta", meta));
+    list.append(entry);
+  }
+  return list;
+}
+
+// A strip of headlines that scrolls sideways. The headlines are repeated once
+// so the loop has no gap; the copy is hidden from screen readers and the
+// keyboard.
+function newsTicker(items) {
+  const ticker = element("div", "ticker");
+  const track = element("div", "ticker-track");
+  let characters = 0;
+  for (const copy of [0, 1]) {
+    const group = element("div", "ticker-group");
+    if (copy === 1) {
+      group.setAttribute("aria-hidden", "true");
+    }
+    for (const item of items) {
+      const link = newsLink(item);
+      if (copy === 1) {
+        link.tabIndex = -1;
+      } else {
+        characters += item.headline.length + 4;
+      }
+      group.append(link);
+    }
+    track.append(group);
+  }
+  // Constant reading speed whatever the number of headlines.
+  track.style.animationDuration = `${Math.max(30, Math.round(characters / 6))}s`;
+  ticker.append(track);
+  return ticker;
+}
+
+function renderGame(game, timezone) {
+  const tile = element("div", "game");
+  for (const side of [game.away, game.home]) {
+    const row = element("p", side.winner ? "game-row winner" : "game-row");
+    row.append(
+      element("span", "", side.abbr),
+      element("span", "", game.state === "pre" ? "" : (side.score ?? "–")),
+    );
+    tile.append(row);
+  }
+  const status = element("p", "game-status");
+  if (game.state === "in") {
+    status.append(element("span", "live-badge", "Live"), ` ${game.detail}`);
+  } else if (game.state === "pre") {
+    status.textContent = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(game.date));
+  } else {
+    status.textContent = game.detail || "Final";
+  }
+  tile.append(status);
+  return tile;
+}
+
+function renderLeague(featured, timezone) {
+  const section = $("league");
+  const body = $("league-body");
+  // Leave the section alone when nothing changed, so a refresh does not
+  // restart the ticker from the beginning.
+  const signature = JSON.stringify(featured ?? null);
+  if (signature === renderLeague.shown) {
+    return;
+  }
+  renderLeague.shown = signature;
+  if (!featured) {
+    section.hidden = true;
+    return;
+  }
+  section.hidden = false;
+  if (featured.games.length > 0) {
+    setText("league-title", `${featured.league} today`);
+    const games = element("div", "games");
+    games.append(...featured.games.map((game) => renderGame(game, timezone)));
+    body.replaceChildren(games);
+  } else if (featured.news.length > 0) {
+    setText("league-title", `${featured.league} news`);
+    body.replaceChildren(newsTicker(featured.news));
+  } else {
+    setText("league-title", featured.league);
+    body.replaceChildren(element("p", "muted", "Nothing available right now."));
+  }
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+// "Today 8:20 PM", "Thu, Nov 19, 7:00 PM", or just the date when the start
+// time is not yet known.
+function gameTime(game, timezone) {
+  const when = new Date(game.date);
+  const sameDay = (a, b) => a.year === b.year && a.month === b.month && a.day === b.day;
+  const isToday = sameDay(todayIn(timezone, when), todayIn(timezone));
+  const day = isToday
+    ? "Today"
+    : new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }).format(when);
+  if (!game.timeValid) {
+    return day;
+  }
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(when);
+  return isToday ? `${day} ${time}` : `${day}, ${time}`;
+}
+
+const versus = (game) => `${game.home ? "vs" : "at"} ${game.opponent}`;
+const scoreLine = (game) => `${game.teamScore ?? "–"}–${game.opponentScore ?? "–"}`;
+
+function renderTeam(team, timezone) {
+  const block = element("div", "team");
+  const head = element("p");
+  head.append(element("span", "team-name", team.name));
+
+  if (team.error) {
+    head.append(element("span", "team-meta", team.league));
+    block.append(head, element("p", "team-sub", "Scores unavailable"));
+    return block;
+  }
+
+  const meta = [team.league, team.offseason ? "Off-season" : team.record].filter(Boolean);
+  head.append(element("span", "team-meta", meta.join(" · ")));
+  block.append(head);
+
+  if (team.live) {
+    head.append(element("span", "live-badge", "Live"));
+    block.append(
+      element("p", "team-main", `${scoreLine(team.live)} ${versus(team.live)}`),
+      element("p", "team-sub", team.live.detail),
+    );
+    return block;
+  }
+
+  if (team.last && !team.offseason) {
+    const { teamScore, opponentScore } = team.last;
+    const line = element("p", "team-main");
+    if (teamScore !== null && opponentScore !== null) {
+      const won = teamScore > opponentScore;
+      const letter = won ? "W" : teamScore < opponentScore ? "L" : "T";
+      line.append(element("span", won ? "win" : "", letter), " ");
+    }
+    const date = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      month: "short",
+      day: "numeric",
+    }).format(new Date(team.last.date));
+    line.append(`${scoreLine(team.last)} ${versus(team.last)}`);
+    block.append(line, element("p", "team-sub", `Last game, ${date}`));
+  }
+
+  block.append(
+    element(
+      "p",
+      "team-sub",
+      team.next
+        ? `Next: ${gameTime(team.next, timezone)} ${versus(team.next)}`
+        : "No upcoming game scheduled",
+    ),
+  );
+  if (Array.isArray(team.news) && team.news.length > 0) {
+    block.append(newsList(team.news));
+  }
+  return block;
+}
+
+function startSports(timezone) {
+  const container = $("sports-teams");
+  let lastRun = 0;
+  let waitMs = 5 * 60 * 1000;
+  let timer;
+
+  async function refresh() {
+    clearTimeout(timer);
+    lastRun = Date.now();
+    const data = await loadJson("api/sports");
+    if (data && Array.isArray(data.teams)) {
+      container.replaceChildren(...data.teams.map((team) => renderTeam(team, timezone)));
+      if (data.teams.length === 0) {
+        container.append(element("p", "muted", "No teams configured."));
+      }
+      renderLeague(data.featured, timezone);
+      // The Worker says how soon to ask again: a minute during games,
+      // up to half an hour on quiet days.
+      const seconds = Number(data.refresh_seconds);
+      waitMs = Math.min(Math.max(Number.isFinite(seconds) ? seconds : 300, 60), 1800) * 1000;
+    } else if (!container.querySelector(".team")) {
+      container.replaceChildren(element("p", "muted", "Sports unavailable."));
+    }
+    timer = setTimeout(refresh, waitMs);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - lastRun > waitMs) {
+      refresh();
+    }
+  });
+  refresh();
+}
+
 /* ---------- Start ---------- */
 
 function every(milliseconds, task) {
@@ -309,6 +549,8 @@ async function main() {
 
   refreshPrices();
   every(PRICES_REFRESH_MS, refreshPrices);
+
+  startSports(config.location.timezone);
 }
 
 main();

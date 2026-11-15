@@ -1,0 +1,207 @@
+// ESPN adapter: the only file that knows ESPN's URLs and response format.
+//
+// ESPN's public endpoints are unofficial and can change without notice. To
+// switch to another source, write a module with the same getTeam() signature
+// and return shape, and change the import in index.js.
+//
+// getTeam() resolves to:
+//   {
+//     key: "nfl:pit", league: "NFL", name: "Steelers", record: "6-2" | null,
+//     offseason: boolean,
+//     live: Game | null,   // in progress now
+//     last: Game | null,   // most recent finished game
+//     next: Game | null,   // next scheduled game
+//   }
+// where Game is:
+//   { date, timeValid, home, opponent, opponentName, teamScore,
+//     opponentScore, detail }
+//
+// getDayGames() resolves to every game in a league on one day:
+//   [{ date, state: "pre" | "in" | "post", detail,
+//      away: Side, home: Side }]   Side = { abbr, name, score, winner }
+//
+// getLeagueNews() resolves to:
+//   [{ headline, url, source, published }]
+
+const BASE = "https://site.api.espn.com/apis/site/v2/sports";
+
+const LEAGUE_PATHS = {
+  nfl: "football/nfl",
+  nhl: "hockey/nhl",
+  mlb: "baseball/mlb",
+  nba: "basketball/nba",
+};
+
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+export function isSupportedLeague(league) {
+  return Object.hasOwn(LEAGUE_PATHS, league);
+}
+
+async function getJson(url) {
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) {
+    throw new Error(`ESPN responded ${response.status}`);
+  }
+  return response.json();
+}
+
+// The schedule endpoint gives scores as { value, displayValue }; the
+// scoreboard endpoint gives them as strings.
+function scoreOf(competitor) {
+  const raw = competitor.score;
+  if (raw === null || raw === undefined || raw === "") {
+    return null;
+  }
+  const value = Number(typeof raw === "object" ? raw.value : raw);
+  return Number.isFinite(value) ? value : null;
+}
+
+// Reduce one ESPN event to the game as seen by our team.
+function describe(event, abbr) {
+  const competition = event?.competitions?.[0];
+  const competitors = competition?.competitors ?? [];
+  const us = competitors.find(
+    (c) => c.team?.abbreviation?.toLowerCase() === abbr,
+  );
+  const them = competitors.find((c) => c !== us);
+  const time = Date.parse(event?.date);
+  if (!us || !them || !Number.isFinite(time)) {
+    return null;
+  }
+  const type = competition.status?.type ?? {};
+  return {
+    id: String(event.id),
+    time,
+    state: type.state, // "pre" | "in" | "post"
+    completed: type.completed === true,
+    game: {
+      date: new Date(time).toISOString(),
+      timeValid: event.timeValid !== false,
+      home: us.homeAway === "home",
+      opponent: them.team?.abbreviation ?? "?",
+      opponentName:
+        them.team?.shortDisplayName ?? them.team?.displayName ?? "Opponent",
+      teamScore: scoreOf(us),
+      opponentScore: scoreOf(them),
+      detail: type.shortDetail ?? type.description ?? "",
+    },
+  };
+}
+
+// day is "YYYYMMDD".
+export async function getDayGames(league, day) {
+  const scoreboard = await getJson(
+    `${BASE}/${LEAGUE_PATHS[league]}/scoreboard?dates=${day}`,
+  );
+  const side = (competitor) => ({
+    abbr: competitor?.team?.abbreviation ?? "?",
+    name: competitor?.team?.shortDisplayName ?? competitor?.team?.displayName ?? "?",
+    score: competitor ? scoreOf(competitor) : null,
+    winner: competitor?.winner === true,
+  });
+  return (scoreboard.events ?? [])
+    .map((event) => {
+      const competition = event.competitions?.[0];
+      const competitors = competition?.competitors ?? [];
+      const time = Date.parse(event.date);
+      if (competitors.length !== 2 || !Number.isFinite(time)) {
+        return null;
+      }
+      const type = competition.status?.type ?? {};
+      return {
+        date: new Date(time).toISOString(),
+        state: type.state ?? "pre",
+        detail: type.shortDetail ?? type.description ?? "",
+        away: side(competitors.find((c) => c.homeAway === "away") ?? competitors[1]),
+        home: side(competitors.find((c) => c.homeAway === "home") ?? competitors[0]),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+export async function getLeagueNews(league, limit = 10) {
+  const news = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/news?limit=${limit}`);
+  return (news.articles ?? [])
+    .map((article) => ({
+      headline: String(article.headline ?? "").trim(),
+      url: String(article.links?.web?.href ?? "").replace(/^http:\/\//, "https://"),
+      source: "ESPN",
+      published: article.published ?? null,
+    }))
+    .filter((item) => item.headline && item.url.startsWith("https://"))
+    .slice(0, limit);
+}
+
+export async function getTeam(league, abbr, now = Date.now()) {
+  const path = LEAGUE_PATHS[league];
+  const schedule = await getJson(`${BASE}/${path}/teams/${abbr}/schedule`);
+
+  let games = (schedule.events ?? [])
+    .map((event) => describe(event, abbr))
+    .filter(Boolean)
+    .sort((a, b) => a.time - b.time);
+
+  // The schedule can lag during a game. If one is under way, or should have
+  // started, take its status and score from the live scoreboard instead.
+  const active = games.find(
+    (g) =>
+      g.state === "in" ||
+      (g.state === "pre" && g.time <= now + 15 * 60 * 1000 && g.time >= now - 8 * HOUR),
+  );
+  if (active) {
+    try {
+      const scoreboard = await getJson(`${BASE}/${path}/scoreboard`);
+      const fresh = (scoreboard.events ?? [])
+        .filter((event) => String(event.id) === active.id)
+        .map((event) => describe(event, abbr))
+        .find(Boolean);
+      if (fresh) {
+        games = games.map((g) => (g.id === active.id ? fresh : g));
+      }
+    } catch {
+      // Fall back to what the schedule said.
+    }
+  }
+
+  const live = games.find((g) => g.state === "in") ?? null;
+  const last = games.findLast((g) => g.state === "post" && g.completed) ?? null;
+  let next = games.find((g) => g.state === "pre" && g.time > now - 8 * HOUR) ?? null;
+
+  // Between season segments (e.g. before the playoff schedule is published)
+  // the schedule has no upcoming game, but the team record may know of one.
+  if (!next && !live) {
+    try {
+      const { team } = await getJson(`${BASE}/${path}/teams/${abbr}`);
+      const upcoming = describe(team?.nextEvent?.[0], abbr);
+      if (upcoming && upcoming.state === "pre" && upcoming.time > now) {
+        next = upcoming;
+      }
+    } catch {
+      // No next game to show.
+    }
+  }
+
+  const offseason =
+    !live &&
+    (schedule.season?.name === "Off Season" ||
+      ((!last || now - last.time > 30 * DAY) &&
+        (!next || next.time - now > 21 * DAY)));
+
+  return {
+    key: `${league}:${abbr}`,
+    league: league.toUpperCase(),
+    name: schedule.team?.name ?? schedule.team?.displayName ?? abbr.toUpperCase(),
+    fullName: schedule.team?.displayName ?? null,
+    record: schedule.team?.recordSummary || null,
+    offseason,
+    live: live?.game ?? null,
+    last: last?.game ?? null,
+    next: next?.game ?? null,
+  };
+}

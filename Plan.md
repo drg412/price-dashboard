@@ -22,7 +22,7 @@ Standalone project. Not built on or tied to any other project.
 | Test items | Tone RH3VHS (eBay), a Ko-ken item (Shopify), Knipex Cobra 87 01 250 (camelcamelcamel), Beelink EQ14 N150 16GB/500GB (Shopify + Amazon), Teknor Apex Zero-G 6 ft leader hose (structured data) |
 | Alerts | None — items at or below target are highlighted on the dashboard |
 | Header calendar | Static month grid with today highlighted; no events |
-| Sports scores | ESPN public scoreboard endpoints via a cached route in the Cloudflare Worker |
+| Sports | Local teams (scores in season, team news out of season) plus an NFL section (the day's games, or a news ticker). ESPN public endpoints and Google News RSS via a cached route in the Cloudflare Worker |
 
 ---
 
@@ -134,7 +134,10 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
   - Generated in the browser from the date alone: no events, no schedules, no external data
   - Weeks start on Sunday; days from neighboring months shown dimmed or blank
   - Rolls over to the next day/month automatically if the page is left open past midnight
-- [ ] **Sports scores** — Steelers (NFL), Penguins (NHL), Pirates (MLB); team list set in config
+- [x] **Sports** — two sections, built 2026-11-15 (`worker/` serves `/api/sports`; settings are `TEAMS`, `FEATURED_LEAGUE` and `TIMEZONE` in `wrangler.jsonc`)
+  - **Local sports:** Steelers (NFL), Penguins (NHL), Pirates (MLB). A team in season shows scores; a team out of season shows a team news feed instead
+  - **NFL:** on a day with NFL games, the scores of every game that day; on a day without, a scrolling NFL news ticker. The "day" rolls over at 4 AM so late games stay up
+  - **Team news source:** Google News' public RSS search by team name (`worker/news.js`), because ESPN has no per-team news feed; falls back to ESPN league news
   - **Source: ESPN's public scoreboard endpoints** (`site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard`)
     - Free, no API key, one consistent format across NFL, NHL, MLB, NBA, college and more
     - Unofficial: found by reverse-engineering ESPN's apps, no support, can change without notice
@@ -144,7 +147,7 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
     - Keep all ESPN-specific code in one adapter file, so swapping sources means changing one file
   - **Fallbacks if ESPN breaks:** TheSportsDB (free, ~100 requests/minute, live data delayed ~5–10 minutes) or API-SPORTS (free tier ~100 requests/day)
   - **Display per team:** live score with period/inning when a game is on; otherwise last result and next game date/time
-  - Off-season teams collapse to a single "next game" line
+  - Off-season teams show a single "next game" line above their news feed
 - [x] Responsive layout: works at phone width without horizontal scrolling (checked at 390 and 320 px)
 
 ---

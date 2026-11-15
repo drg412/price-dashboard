@@ -225,15 +225,14 @@ a:focus-visible {
   container-type: inline-size;
 }
 
-/* When the teams stack in one column (phone, narrow window), shade every
-   second team so the blocks are easy to tell apart. 29.5rem is the width at
-   which the grid above fits a second column. */
+/* When the teams stack in one column (phone, narrow window), put a divider
+   between them. It is thicker than the 1px lines between news stories so the
+   two kinds of separation read differently. 29.5rem is the width at which
+   the grid above fits a second column. */
 @container (max-width: 29.49rem) {
-  .team:nth-child(even) {
-    margin: 0 -12px;
-    padding: 12px;
-    border-radius: 8px;
-    background: var(--bg);
+  .team + .team {
+    padding-top: 16px;
+    border-top: 3px solid var(--line);
   }
 }
 

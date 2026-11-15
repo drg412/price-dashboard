@@ -92,7 +92,8 @@ def check(data_dir: Path) -> None:
     print(f"config.json readable; sections: {', '.join(sorted(config))}")
 
 
-def main() -> None:
+def fetch() -> Path:
+    """Make the private data available and return the folder that holds it."""
     token = os.environ.get("DATA_REPO_TOKEN", "").strip()
     repo = os.environ.get("DATA_REPO", DEFAULT_REPO)
     ref = os.environ.get("DATA_REPO_REF", "main")
@@ -112,7 +113,8 @@ def main() -> None:
 
     check(data_dir)
     print("Private data repo: OK")
+    return data_dir
 
 
 if __name__ == "__main__":
-    main()
+    fetch()

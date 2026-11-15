@@ -46,7 +46,7 @@ GitHub Actions is free for public repos; private repos get 2,000 free minutes/mo
 **First task:** deploy a placeholder page through Workers + Access end to end.
 - [x] Protect the free `*.workers.dev` address with Access — no custom domain needed. Done 2026-11-15: in the Worker's "Manage Worker access" dialog, scope **All traffic**, preconfigured policy **Cloudflare account** (only members of the owner's Cloudflare account; never "Email domain"), session length 7 days (the maximum). Needed a one-time Zero Trust signup on the Free plan, which asks for a payment method. Checked: a request with no login is redirected to the Access login page and receives none of the site. Preview addresses are turned off in `wrangler.jsonc`, so there is only one address to protect
 - [x] Confirm login works on phone and PC (done 2026-11-15; both show "Login wall: signed in")
-- [x] Confirm the build can read the private data repo (done 2026-11-15). The Cloudflare build command is `python3 scripts/fetch_private_data.py`; it downloads the private repo into `private-data/` (gitignored, not published) using a fine-grained GitHub token (read-only Contents on the data repo only) stored as the build secret `DATA_REPO_TOKEN`. The token expires after about a year: generate a new one with the same settings and replace the secret
+- [x] Confirm the build can read the private data repo (done 2026-11-15). The Cloudflare build command is `python3 scripts/build.py`; its first step (`fetch_private_data.py`) downloads the private repo into `private-data/` (gitignored, not published) using a fine-grained GitHub token (read-only Contents on the data repo only) stored as the build secret `DATA_REPO_TOKEN`. The token expires after about a year: generate a new one with the same settings and replace the secret
 
 ---
 
@@ -124,13 +124,13 @@ Landed cost = price + shipping (+ import fees where known). The dashboard compar
 
 Clock, weather and calendar run live in the browser. Sports scores go through a small server-side function (see notes), so they're built last.
 
-- [ ] **Date and time** — live clock, America/New_York
-- [ ] **Location** — Pittsburgh area; the actual place and its coordinates are a config value kept in the private data repo, never in this one
-- [ ] **Weather** — Open-Meteo: free for non-commercial use, no API key, 10,000 calls/day
+- [x] **Date and time** — live clock, America/New_York
+- [x] **Location** — Pittsburgh area; the actual place and its coordinates are a config value kept in the private data repo, never in this one
+- [x] **Weather** — Open-Meteo: free for non-commercial use, no API key, 10,000 calls/day
   - current temperature + conditions, today's high/low
-  - candidate extras: precipitation chance, sunrise/sunset
-- [ ] **Price status** — "last checked X ago" and "N items at or below target" (reads `data.json`)
-- [ ] **Calendar** — traditional wall-calendar month grid, current day highlighted
+  - also shown: feels-like temperature, precipitation chance, sunrise/sunset; refreshes every 15 minutes
+- [x] **Price status** — "last checked X ago" and "N items at or below target" (reads `data.json`)
+- [x] **Calendar** — traditional wall-calendar month grid, current day highlighted
   - Generated in the browser from the date alone: no events, no schedules, no external data
   - Weeks start on Sunday; days from neighboring months shown dimmed or blank
   - Rolls over to the next day/month automatically if the page is left open past midnight
@@ -145,7 +145,7 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
   - **Fallbacks if ESPN breaks:** TheSportsDB (free, ~100 requests/minute, live data delayed ~5–10 minutes) or API-SPORTS (free tier ~100 requests/day)
   - **Display per team:** live score with period/inning when a game is on; otherwise last result and next game date/time
   - Off-season teams collapse to a single "next game" line
-- [ ] Responsive layout: works at phone width without horizontal scrolling
+- [x] Responsive layout: works at phone width without horizontal scrolling (checked at 390 and 320 px)
 
 ---
 

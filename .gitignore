@@ -4,6 +4,7 @@ __pycache__/
 
 # Generated from the private watchlist; must never land in this public repo
 site/data.json
+site/config.json
 
 # Private data repo, fetched at build time by scripts/fetch_private_data.py
 private-data/

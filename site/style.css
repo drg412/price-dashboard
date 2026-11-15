@@ -1,0 +1,211 @@
+:root {
+  --bg: #f6f5f1;
+  --card: #ffffff;
+  --fg: #1c1b19;
+  --muted: #6b6860;
+  --line: #dcd9d0;
+  --accent: #1f5fa8;
+  --accent-fg: #ffffff;
+  --ok: #1f7a4d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14151a;
+    --card: #1c1e25;
+    --fg: #ecebe6;
+    --muted: #9a988f;
+    --line: #2c2e36;
+    --accent: #7db4f5;
+    --accent-fg: #10131a;
+    --ok: #5fd39a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.page-head,
+main {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.page-head {
+  padding: 4px 4px 16px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+p {
+  margin: 0;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 16px;
+}
+
+.card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.empty {
+  margin-top: 16px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 0.8125rem;
+}
+
+/* Clock */
+
+.time,
+.temp,
+.big {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-small,
+.unit {
+  margin-left: 6px;
+  font-size: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.date {
+  margin: 8px 0 2px;
+  font-size: 1.125rem;
+}
+
+/* Weather and price status */
+
+.conditions {
+  margin-top: 4px;
+  font-size: 1.125rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather .small {
+  margin-top: 12px;
+}
+
+.prices .at-target {
+  color: var(--ok);
+}
+
+/* Calendar */
+
+.calendar h2 {
+  font-size: 1.125rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg);
+}
+
+.calendar table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar th {
+  padding-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.calendar abbr {
+  text-decoration: none;
+}
+
+.calendar td {
+  padding: 2px 0;
+}
+
+.calendar td span {
+  display: inline-block;
+  width: 2.125rem;
+  max-width: 100%;
+  line-height: 2.125rem;
+  border-radius: 999px;
+}
+
+.calendar .other span {
+  color: var(--muted);
+  opacity: 0.55;
+}
+
+.calendar .today span {
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-weight: 700;
+}
+
+@media (max-width: 24rem) {
+  .time,
+  .temp,
+  .big {
+    font-size: 2.5rem;
+  }
+}

@@ -1,0 +1,13 @@
+*.db
+__pycache__/
+.ruff_cache/
+
+# Generated from the private watchlist; must never land in this public repo
+site/data.json
+
+# Local secrets and tooling
+.env
+.env.*
+.dev.vars
+.wrangler/
+node_modules/

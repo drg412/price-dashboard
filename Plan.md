@@ -1,0 +1,202 @@
+# Price Dashboard — Plan
+
+A private, multi-device dashboard for tracking prices on items I want to buy, checked several times a day across multiple stores, plus (later) a cross-brand comparison search.
+
+Standalone project. Not built on or tied to any other project.
+
+---
+
+## Decisions so far
+
+| Area | Decision |
+|---|---|
+| Scheduled checks | GitHub Actions on a schedule (no always-on machine at home) |
+| Data storage | CSV files are the source of truth; a script rebuilds a SQLite database from them on each run |
+| Store registry | One registry with category tags (not one registry per category): `stores.csv`, `brands.csv`, `store_brands.csv` |
+| Product matching | By manufacturer part number, never by title ("KTC" = Kyoto Tool *and* Kipper Tool Company) |
+| Amazon | camelcamelcamel per-product RSS feeds first; Keepa free alerts as backup; paid Amazon data API only if needed |
+| Home Depot / Lowe's | Not scraped directly (Akamai blocks it). Read via a search/shopping API later; treat stock as a hint |
+| Language / tooling | Python, standard library where possible, Ruff for formatting and linting |
+| Hosting | Cloudflare Pages behind Cloudflare Access (email one-time-code login) |
+| Public vs. private | Code in a public, open-source repo; watchlist and price history in a private repo |
+| Test items | Tone RH3VHS (eBay), a Ko-ken item (Shopify), Knipex Cobra 87 01 250 (camelcamelcamel), Beelink EQ14 N150 16GB/500GB (Shopify + Amazon), Teknor Apex Zero-G 6 ft leader hose (structured data) |
+| Alerts | None — items at or below target are highlighted on the dashboard |
+| Header calendar | Static month grid with today highlighted; no events |
+| Sports scores | ESPN public scoreboard endpoints via a cached Cloudflare Pages Function |
+
+---
+
+## Hosting (decided)
+
+**Cloudflare Pages + Cloudflare Access.** Pages deploys the static site from GitHub on every push; Access puts a login wall in front of it (email one-time code). Zero Trust's free tier covers up to 50 users.
+
+Alternatives considered and rejected:
+- GitHub Pages from a private repo (paid GitHub Pro) — the site itself is still public; access-controlled Pages needs GitHub Enterprise Cloud.
+- GitHub Pages + password-encrypted page (e.g. StaticCrypt) — no real login; data file would need encrypting too.
+- Public GitHub Pages — anyone could see the watchlist.
+
+**Public vs. private split:**
+- **Code** (fetchers, site, schema) → public repo, open source.
+- **Personal data** (watchlist, price history, personal settings such as the weather location) → private repo the build pulls in.
+
+GitHub Actions is free for public repos; private repos get 2,000 free minutes/month, far more than a few short runs a day need.
+
+**First task:** deploy a placeholder page through Pages + Access end to end.
+- [ ] Protect the free `*.pages.dev` address with Access — no custom domain needed. Per Cloudflare's docs: enable the access policy in the Pages project settings, then edit the Access application's hostname to remove the wildcard (`*`) so it covers the main `*.pages.dev` address, then re-enable the policy for previews. Check afterward that two Access policies exist (main address + previews)
+- [ ] Confirm login works on phone and PC
+- [ ] Confirm the build can read the private data repo (deploy key or token stored as a secret)
+
+---
+
+## Architecture
+
+```
+GitHub Actions (cron, ~4x/day)
+  └─ fetchers/   read prices from each source
+       ├─ ebay.py        eBay Browse API (free, 5,000 calls/day)
+       ├─ shopify.py     /products.json on Shopify stores
+       └─ camel_rss.py   camelcamelcamel product RSS feeds (Amazon)
+  └─ append new rows → data/prices.csv
+  └─ build_db.py → SQLite (registry + watchlist + prices)
+  └─ build_site.py → site/data.json (current best price per item, history)
+  └─ commit + push → host redeploys the static site
+
+Browser (any device)
+  └─ site/index.html reads data.json
+  └─ header widgets (clock, weather) run live in the browser
+```
+
+### Proposed repo layout
+
+```
+price-dashboard/
+├── Plan.md
+├── registry/            stores.csv, brands.csv, store_brands.csv, schema.sql, build_db.py
+├── watchlist/           items.csv, listings.csv
+├── data/                prices.csv (append-only price observations)
+├── fetchers/            ebay.py, shopify.py, camel_rss.py
+├── site/                index.html, app.js, style.css, data.json (generated)
+└── .github/workflows/   check-prices.yml
+```
+
+### New tables (added to schema.sql)
+
+**items.csv** — what I want to buy
+
+| column | example |
+|---|---|
+| id | `tone-rh3vhs` |
+| name | Tone 3/8" short swivel ratchet |
+| brand_id | `tone` |
+| mpn | RH3VHS |
+| target_price | 50.00 (optional — leave blank to just track the best price) |
+| notes | |
+
+**listings.csv** — where to check each item
+
+| column | example |
+|---|---|
+| item_id | `tone-rh3vhs` |
+| store_id | `ebay` |
+| method | `ebay_search` / `shopify_handle` / `camel_rss` |
+| locator | search query, product handle, or RSS URL |
+
+**prices.csv** — one row per observation, never edited
+
+| column | example |
+|---|---|
+| item_id | `tone-rh3vhs` |
+| store_id | `ebay` |
+| observed_at | 2026-11-01T14:00:00Z |
+| price | 47.80 |
+| shipping | 14.99 |
+| currency | USD |
+| stock_status | `in_stock` / `out_of_stock` / `preorder` / `unknown` |
+| source_url | listing URL |
+
+Landed cost = price + shipping (+ import fees where known). The dashboard compares landed cost, not sticker price.
+
+---
+
+## Phase 1 — Header / general information
+
+Clock, weather and calendar run live in the browser. Sports scores go through a small server-side function (see notes), so they're built last.
+
+- [ ] **Date and time** — live clock, America/New_York
+- [ ] **Location** — Pittsburgh area; the actual place and its coordinates are a config value kept in the private data repo, never in this one
+- [ ] **Weather** — Open-Meteo: free for non-commercial use, no API key, 10,000 calls/day
+  - current temperature + conditions, today's high/low
+  - candidate extras: precipitation chance, sunrise/sunset
+- [ ] **Price status** — "last checked X ago" and "N items at or below target" (reads `data.json`)
+- [ ] **Calendar** — traditional wall-calendar month grid, current day highlighted
+  - Generated in the browser from the date alone: no events, no schedules, no external data
+  - Weeks start on Sunday; days from neighboring months shown dimmed or blank
+  - Rolls over to the next day/month automatically if the page is left open past midnight
+- [ ] **Sports scores** — Steelers (NFL), Penguins (NHL), Pirates (MLB); team list set in config
+  - **Source: ESPN's public scoreboard endpoints** (`site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard`)
+    - Free, no API key, one consistent format across NFL, NHL, MLB, NBA, college and more
+    - Unofficial: found by reverse-engineering ESPN's apps, no support, can change without notice
+  - **Mitigations:**
+    - Fetch through a small Cloudflare Pages Function, not straight from the browser — avoids cross-site browser restrictions and lets responses be cached
+    - Cache ~1 minute during games, longer otherwise, so ESPN sees a handful of requests, not one per page view
+    - Keep all ESPN-specific code in one adapter file, so swapping sources means changing one file
+  - **Fallbacks if ESPN breaks:** TheSportsDB (free, ~100 requests/minute, live data delayed ~5–10 minutes) or API-SPORTS (free tier ~100 requests/day)
+  - **Display per team:** live score with period/inning when a game is on; otherwise last result and next game date/time
+  - Off-season teams collapse to a single "next game" line
+- [ ] Responsive layout: works at phone width without horizontal scrolling
+
+---
+
+## Phase 2 — test items
+
+Each test item exercises a **different data source** (or a new wrinkle in one), so the test set proves out the fetchers. Target prices are optional.
+
+| # | Item | Source being tested | Why this one |
+|---|---|---|---|
+| 1 | Tone RH3VHS 3/8" short swivel ratchet | eBay Browse API | Japan-based exporters list it new with shipping quoted; tests landed-cost math |
+| 2 | A Ko-ken item from Freer Tool or Ko-ken USA | Shopify `/products.json` | Tests the adapter that could cover many small specialist shops. Pick after confirming the store runs Shopify |
+| 3 | Knipex Cobra 10" (87 01 250) | camelcamelcamel RSS (Amazon) | Also sold at KC Tool → first cross-store comparison |
+| 4 | Beelink EQ14, Intel N150, 16GB DDR4 + 500GB SSD + dual 2.5G LAN | Shopify (bee-link.com) + camelcamelcamel (Amazon) | Tests **variant matching**: the store sells several configurations on one product page, and only this exact one counts. Also tests **pre-order** status and ignoring the "compare-at" price ($479 shown beside $389 on Nov 13, 2026) |
+| 5 | Teknor Apex Zero-G leader hose, 5/8" × 6 ft (model 4000-6) | Structured data (Zoro, Ace Hardware); Lowe's later | First non-tool, non-Shopify item; tests the generic structured-data fetcher. Lowe's carries it but blocks bots, so it waits for the search/shopping API phase |
+
+**Notes on items 4 and 5:**
+- Item 4: stock status needs three states, not two: in stock, out of stock, **pre-order**.
+- Item 4: the "compare-at" price is a reference price the store chooses, not a past selling price. Track only the actual selling price.
+- Item 5: match on model number 4000-6. Lowe's "with adaptor" listing is the same hose; the adaptor is just a male-to-female fitting, so treat the listings as one item.
+
+Steps:
+- [ ] Register an eBay developer account; get a sandbox keyset, request production access (review can take a few days — start early)
+- [ ] Confirm Freer Tool / Ko-ken USA serve `/products.json`
+- [ ] Set up a camelcamelcamel watch on item 3 and **inspect what its RSS feed contains** (current price every time, or only entries on change?)
+- [ ] Confirm bee-link.com serves `/products.json` and that the EQ14 variants (RAM/SSD/LAN) are distinguishable in it
+- [ ] Confirm Zoro and Ace Hardware product pages expose structured price data to a script
+- [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format
+- [ ] Store API keys as GitHub Actions secrets, never in the repo
+- [ ] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set
+- [ ] Items without a target show a "lowest price seen" marker when the current best price matches the lowest recorded
+
+---
+
+## Phase 3 — Automation and history
+
+- [ ] Scheduled workflow (~4x/day), with jittered minutes
+- [ ] Highlight items at or below target on the dashboard (no alerts sent)
+- [ ] Price history chart per item
+- [ ] Keep the scheduled workflow from being auto-disabled (public repos pause schedules after 60 days without activity)
+
+## Phase 4 — More sources
+
+- [ ] Run the "verify" stores in the registry through a Shopify / structured-data checker; update `check_method`
+- [ ] Structured-data (schema.org) generic fetcher
+- [ ] Home Depot / Lowe's via a search or shopping API (Brave Search API, ~$5 per 1,000 searches with $5/month credit, is a candidate)
+- [ ] Optional paid Amazon current-price source if RSS proves too limited (Bright Data free tier: 5,000 records/month)
+
+## Phase 5 — Comparison search (later)
+
+On-demand research: enter a query (e.g. "3/8 drive ratchet, include Japanese brands"), get a spec + price table across brands and stores, with a "watch this" button that adds the item to the watchlist.
+
+---
+
+## Open questions
+
+None right now. Next step: the placeholder deploy through Cloudflare Pages + Access.

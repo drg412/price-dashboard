@@ -22,10 +22,11 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from fetchers import PRICE_FIELDS, FetchError, shopify
+from fetchers import PRICE_FIELDS, FetchError, shopify, structured
 
 METHODS = {
     "shopify_handle": shopify.fetch,
+    "structured_data": structured.fetch,
 }
 
 SECONDS_BETWEEN_REQUESTS_TO_ONE_STORE = 2.0

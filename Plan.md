@@ -56,7 +56,7 @@ GitHub Actions is free for public repos; private repos get 2,000 free minutes/mo
 GitHub Actions (cron, ~4x/day)
   └─ fetchers/   read prices from each source
        ├─ ebay.py        eBay Browse API (free, 5,000 calls/day)
-       ├─ shopify.py     /products.json on Shopify stores
+       ├─ shopify.py     /products/{handle}.js on Shopify stores
        └─ camel_rss.py   camelcamelcamel product RSS feeds (Amazon)
   └─ append new rows → data/prices.csv
   └─ build_db.py → SQLite (registry + watchlist + prices)
@@ -171,10 +171,10 @@ Each test item exercises a **different data source** (or a new wrinkle in one), 
 
 Steps:
 - [ ] Register an eBay developer account; get a sandbox keyset, request production access (review can take a few days — start early)
-- [ ] Confirm Freer Tool / Ko-ken USA serve `/products.json`
+- [x] Confirm Freer Tool / Ko-ken USA serve `/products.json` — checked 2026-11-15: `/products.json` is blocked (HTTP 429) on every Shopify store tried, but the per-product `/products/{handle}.js` works on Ko-ken USA and returns SKU, barcode, price, compare-at price and availability. Freer Tool runs Shopify but no product page has been confirmed yet
 - [ ] Set up a camelcamelcamel watch on item 3 and **inspect what its RSS feed contains** (current price every time, or only entries on change?)
-- [ ] Confirm bee-link.com serves `/products.json` and that the EQ14 variants (RAM/SSD/LAN) are distinguishable in it
-- [ ] Confirm Zoro and Ace Hardware product pages expose structured price data to a script
+- [x] Confirm bee-link.com serves `/products.json` and that the EQ14 variants (RAM/SSD/LAN) are distinguishable in it — checked 2026-11-15 via `/products/beelink-eq14-n150.js`: variants are distinguishable by option values (RAM+SSD, colour, power adapter), pre-order is marked in the variant title, and the compare-at price is a separate field ($479 beside the $389 selling price)
+- [x] Confirm Zoro and Ace Hardware product pages expose structured price data to a script — checked 2026-11-15: they do not. Both answer a plain request with a 403 bot challenge, so item 5 waits for the search/shopping API in Phase 4 unless another store carrying model 4000-6 is found. KC Tool, by contrast, turned out to run Shopify, so item 3 gets its cross-store comparison through the Shopify fetcher
 - [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format
 - [ ] Store API keys as GitHub Actions secrets, never in the repo
 - [ ] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set

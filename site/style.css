@@ -8,6 +8,7 @@
   --accent-fg: #ffffff;
   --ok: #1f7a4d;
   --live: #c0392b;
+  --warn: #9a6200;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,6 +21,7 @@
     --accent: #7db4f5;
     --accent-fg: #10131a;
     --ok: #5fd39a;
+    --warn: #e0b050;
   }
 }
 
@@ -79,9 +81,128 @@ p {
   border-radius: 12px;
 }
 
-.empty,
 .sports {
   margin-top: 16px;
+}
+
+/* Watchlist */
+
+.watchlist {
+  margin-top: 28px;
+}
+
+.watchlist > h2 {
+  padding: 0 4px;
+}
+
+.items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 16px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+}
+
+.item.at-target {
+  border-color: var(--ok);
+  box-shadow: inset 0 0 0 1px var(--ok);
+}
+
+h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.item-meta {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.item-price {
+  margin-top: 12px;
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-price-note {
+  margin-left: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.item-store {
+  margin-top: 4px;
+}
+
+.item-store a,
+.item-offers a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.stock {
+  margin-left: 4px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.stock-in_stock {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.stock-preorder {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.item-note {
+  margin-top: 10px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.item-note.good {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.item-offers {
+  margin: 12px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-offers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.item-checked {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 a {

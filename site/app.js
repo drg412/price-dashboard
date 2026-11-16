@@ -280,6 +280,100 @@ async function refreshPrices() {
     "prices-checked",
     data && data.last_checked ? timeAgo(data.last_checked) : "Never",
   );
+  renderWatchlist(data && Array.isArray(data.items) ? data.items : []);
+}
+
+/* ---------- Watchlist cards ---------- */
+
+const STOCK_LABELS = {
+  in_stock: "In stock",
+  out_of_stock: "Out of stock",
+  preorder: "Pre-order",
+  unknown: "Stock unknown",
+};
+
+function dollars(amount, currency) {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+function storeLink(offer) {
+  const link = element("a", "", offer.store);
+  if (typeof offer.url === "string" && offer.url.startsWith("https://")) {
+    link.href = offer.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  }
+  return link;
+}
+
+function stockBadge(offer) {
+  return element(
+    "span",
+    `stock stock-${offer.stock_status}`,
+    STOCK_LABELS[offer.stock_status] || STOCK_LABELS.unknown,
+  );
+}
+
+function renderItem(item) {
+  const card = element("article", item.at_target ? "card item at-target" : "card item");
+  card.append(
+    element("h3", "", item.name),
+    element("p", "item-meta", [item.brand, item.mpn].filter(Boolean).join(" · ")),
+  );
+
+  const best = item.offers[0];
+  if (!best) {
+    card.append(element("p", "muted", "No price recorded yet."));
+    return card;
+  }
+
+  // The headline figure is landed cost: price plus shipping where known.
+  const price = element("p", "item-price", dollars(best.landed, best.currency));
+  price.append(
+    element("span", "item-price-note", best.shipping === null ? "+ shipping" : "delivered"),
+  );
+  const where = element("p", "item-store");
+  where.append(storeLink(best), " ", stockBadge(best));
+  card.append(price, where);
+
+  if (item.target_price !== null) {
+    const gap = best.landed - item.target_price;
+    const line = element("p", item.at_target ? "item-note good" : "item-note");
+    line.textContent = item.at_target
+      ? `At or below target of ${dollars(item.target_price, best.currency)}`
+      : `Target ${dollars(item.target_price, best.currency)} · ${dollars(gap, best.currency)} above`;
+    card.append(line);
+  } else if (item.is_lowest) {
+    card.append(element("p", "item-note good", "Lowest price seen"));
+  }
+
+  if (item.offers.length > 1) {
+    const others = element("ul", "item-offers");
+    for (const offer of item.offers.slice(1)) {
+      const row = element("li");
+      const left = element("span");
+      left.append(storeLink(offer), " ", stockBadge(offer));
+      row.append(left, element("span", "", dollars(offer.landed, offer.currency)));
+      others.append(row);
+    }
+    card.append(others);
+  }
+
+  card.append(element("p", "item-checked", `Checked ${timeAgo(best.observed_at).toLowerCase()}`));
+  return card;
+}
+
+function renderWatchlist(items) {
+  const container = $("watchlist-items");
+  if (items.length === 0) {
+    container.replaceChildren(element("p", "muted", "No items on the watchlist yet."));
+    return;
+  }
+  container.replaceChildren(...items.map(renderItem));
 }
 
 /* ---------- Sports (/api/sports, served by the Worker) ---------- */

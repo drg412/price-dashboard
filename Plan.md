@@ -102,6 +102,7 @@ price-dashboard/
 | store_id | `ebay` |
 | method | `ebay_search` / `shopify_handle` / `camel_rss` |
 | locator | search query, product handle, or RSS URL |
+| variant | optional; `;`-separated terms that must pick exactly one variant, e.g. `16G; 500GB; US` |
 
 **prices.csv** — one row per observation, never edited
 
@@ -175,10 +176,10 @@ Steps:
 - [ ] Set up a camelcamelcamel watch on item 3 and **inspect what its RSS feed contains** (current price every time, or only entries on change?)
 - [x] Confirm bee-link.com serves `/products.json` and that the EQ14 variants (RAM/SSD/LAN) are distinguishable in it — checked 2026-11-15 via `/products/beelink-eq14-n150.js`: variants are distinguishable by option values (RAM+SSD, colour, power adapter), pre-order is marked in the variant title, and the compare-at price is a separate field ($479 beside the $389 selling price)
 - [x] Confirm Zoro and Ace Hardware product pages expose structured price data to a script — checked 2026-11-15: they do not. Both answer a plain request with a 403 bot challenge, so item 5 waits for the search/shopping API in Phase 4 unless another store carrying model 4000-6 is found. KC Tool, by contrast, turned out to run Shopify, so item 3 gets its cross-store comparison through the Shopify fetcher
-- [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format
+- [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format — Shopify done 2026-11-15 (`fetchers/shopify.py`, run by `scripts/check_prices.py`); items 2, 3 (KC Tool side) and 4 are tracked with it
 - [ ] Store API keys as GitHub Actions secrets, never in the repo
-- [ ] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set
-- [ ] Items without a target show a "lowest price seen" marker when the current best price matches the lowest recorded
+- [x] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set
+- [x] Items without a target show a "lowest price seen" marker when the current best price matches the lowest recorded
 
 ---
 

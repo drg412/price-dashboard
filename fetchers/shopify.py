@@ -13,16 +13,19 @@ page really is the wanted item before reporting a price:
   contain it (compared with spaces and punctuation removed).
 """
 
+import functools
 import json
 import urllib.error
 import urllib.request
 from decimal import Decimal
 
-from . import USER_AGENT, FetchError, normalize_part
+from . import USER_AGENT, FetchError, listing_part, normalize_part
 
 PREORDER_WORDS = ("pre-order", "preorder", "pre order")
 
 
+# Several colors can share one page; a run asks the store for it only once.
+@functools.lru_cache(maxsize=64)
 def load_product(store_url: str, handle: str) -> dict:
     url = f"{store_url.rstrip('/')}/products/{handle}.js"
     request = urllib.request.Request(
@@ -136,7 +139,7 @@ def fetch(store_url: str, listing: dict, item: dict) -> dict:
     handle = listing["locator"].strip()
     terms = [t.strip() for t in (listing.get("variant") or "").split(";") if t.strip()]
     product = load_product(store_url, handle)
-    seen = observe(product, mpn=item.get("mpn", ""), variant_terms=terms)
+    seen = observe(product, mpn=listing_part(listing, item), variant_terms=terms)
 
     source_url = f"{store_url.rstrip('/')}/products/{handle}"
     if seen["variant_count"] > 1 and seen["variant_id"]:

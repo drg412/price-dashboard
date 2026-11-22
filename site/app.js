@@ -318,10 +318,51 @@ function stockBadge(offer) {
   );
 }
 
+// Which version the headline price is for: "Silver", "Black, Red", "9 colors".
+function choiceLabel(item) {
+  const versions = item.best_versions;
+  if (versions.length === 0) {
+    return "";
+  }
+  return versions.length <= 3
+    ? versions.join(", ")
+    : `All ${versions.length} colors at this price`;
+}
+
+function versionCount(item) {
+  return new Set(item.options.map((option) => option.version || option.part)).size;
+}
+
+function itemFacts(item, currency) {
+  const facts = element("dl", "item-facts");
+  const add = (label, value) => {
+    facts.append(element("dt", "", label), element("dd", "", value));
+  };
+  add("Lowest seen", item.lowest_seen ? dollars(item.lowest_seen.landed, currency) : "–");
+  add("Price change", changeLabel(item.change, currency));
+  const colors = versionCount(item);
+  const stores = item.offers.length;
+  add(
+    "Options",
+    [colors > 1 ? `${colors} colors` : "", `${stores} ${stores === 1 ? "store" : "stores"}`]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  return facts;
+}
+
 function renderItem(item) {
   const card = element("article", item.at_target ? "card item at-target" : "card item");
+  // The title is the real button; CSS stretches its click area over the card.
+  const title = element("h3");
+  const open = element("button", "item-open", item.name);
+  open.type = "button";
+  open.dataset.itemId = item.id;
+  open.setAttribute("aria-haspopup", "dialog");
+  open.addEventListener("click", () => openItem(item.id));
+  title.append(open);
   card.append(
-    element("h3", "", item.name),
+    title,
     element("p", "item-meta", [item.brand, item.mpn].filter(Boolean).join(" · ")),
   );
 
@@ -336,9 +377,14 @@ function renderItem(item) {
   price.append(
     element("span", "item-price-note", best.shipping === null ? "+ shipping" : "delivered"),
   );
+  card.append(price);
+  const choice = choiceLabel(item);
+  if (choice) {
+    card.append(element("p", "item-version", choice));
+  }
   const where = element("p", "item-store");
   where.append(storeLink(best), " ", stockBadge(best));
-  card.append(price, where);
+  card.append(where, itemFacts(item, best.currency));
 
   if (item.target_price !== null) {
     const gap = best.landed - item.target_price;
@@ -363,12 +409,18 @@ function renderItem(item) {
     card.append(others);
   }
 
-  card.append(element("p", "item-checked", `Checked ${timeAgo(best.observed_at).toLowerCase()}`));
+  const foot = element("p", "item-checked");
+  foot.append(
+    element("span", "", `Checked ${timeAgo(best.observed_at).toLowerCase()}`),
+    element("span", "item-more", "Details →"),
+  );
+  card.append(foot);
   return card;
 }
 
 function renderWatchlist(items) {
   const container = $("watchlist-items");
+  showItems(items);
   if (items.length === 0) {
     container.replaceChildren(element("p", "muted", "No items on the watchlist yet."));
     return;
@@ -641,6 +693,7 @@ async function main() {
   refreshWeather(config.location);
   every(WEATHER_REFRESH_MS, () => refreshWeather(config.location));
 
+  setupDetail(config.location.timezone);
   refreshPrices();
   every(PRICES_REFRESH_MS, refreshPrices);
 

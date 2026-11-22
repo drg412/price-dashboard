@@ -49,6 +49,16 @@ def append_prices(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def check_header(path: Path) -> None:
+    """Refuse to append rows whose columns would not line up with the file's."""
+    if not path.is_file() or path.stat().st_size == 0:
+        return
+    with open(path, newline="", encoding="utf-8") as f:
+        header = next(csv.reader(f), [])
+    if tuple(header) != PRICE_FIELDS:
+        sys.exit(f"{path} has columns {header}; expected {list(PRICE_FIELDS)}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
@@ -64,13 +74,20 @@ def main() -> None:
     stores = {row["id"]: row for row in read_csv(ROOT / "registry" / "stores.csv")}
     if not listings:
         sys.exit(f"No listings found in {args.data_dir / 'watchlist' / 'listings.csv'}")
+    if not args.dry_run:
+        check_header(args.data_dir / "data" / "prices.csv")
 
     observed_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     last_request: dict[str, float] = {}
+    loaded_pages: set[tuple[str, str, str]] = set()
     rows, failures, skipped = [], 0, 0
 
     for listing in listings:
+        part = (listing.get("part") or "").strip()
+        version = (listing.get("version") or "").strip()
         label = f"{listing['item_id']} @ {listing['store_id']}"
+        if version:
+            label += f" ({version})"
         item = items.get(listing["item_id"])
         store = stores.get(listing["store_id"])
         fetch = METHODS.get(listing["method"])
@@ -84,10 +101,12 @@ def main() -> None:
             continue
 
         host = urlsplit(store["url"]).netloc
+        page = (listing["method"], store["url"], listing["locator"])
         wait = SECONDS_BETWEEN_REQUESTS_TO_ONE_STORE - (
             time.monotonic() - last_request.get(host, 0)
         )
-        if host in last_request and wait > 0:
+        # A page already loaded this run comes from memory, so no pause.
+        if page not in loaded_pages and host in last_request and wait > 0:
             time.sleep(wait)
         try:
             seen = fetch(store["url"], listing, item)
@@ -97,6 +116,7 @@ def main() -> None:
             continue
         finally:
             last_request[host] = time.monotonic()
+        loaded_pages.add(page)
 
         rows.append(
             {
@@ -104,6 +124,8 @@ def main() -> None:
                 "store_id": listing["store_id"],
                 "observed_at": observed_at,
                 **seen,
+                "part": part,
+                "version": version,
             }
         )
         print(

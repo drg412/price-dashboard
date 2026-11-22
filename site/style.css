@@ -102,8 +102,78 @@ p {
 }
 
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
+  transition: border-color 120ms;
+}
+
+.item:hover {
+  border-color: var(--accent);
+}
+
+/* The title button's click area covers the whole card. Links inside the card
+   sit above it, so a store link still goes to the store. */
+.item-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.item-open:focus-visible {
+  outline: none;
+}
+
+.item-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.item a {
+  position: relative;
+  z-index: 1;
+}
+
+.item-version {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.item-facts {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.item-facts dt {
+  color: var(--muted);
+}
+
+.item-facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-more {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .item.at-target {
@@ -199,10 +269,301 @@ h3 {
 }
 
 .item-checked {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: auto;
   padding-top: 12px;
   font-size: 0.75rem;
   color: var(--muted);
+}
+
+/* Item detail view */
+
+body:has(.detail[open]) {
+  overflow: hidden;
+}
+
+.detail {
+  width: min(46rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.detail::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.detail-body {
+  padding: 20px;
+}
+
+.detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--fg);
+}
+
+.detail-close {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.detail-close:hover,
+.detail-close:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.detail-hero .item-price {
+  font-size: 2.5rem;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.stat {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.stat dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.stat dd {
+  margin: 0;
+}
+
+.stat-value {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.stat-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.detail-section {
+  margin-top: 24px;
+}
+
+.detail-section > h3 {
+  margin-bottom: 8px;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.detail-section .facts {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+  grid-template-columns: auto 1fr;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.data-table th {
+  padding: 4px 8px 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  color: var(--muted);
+}
+
+.data-table td {
+  padding: 7px 8px 7px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.data-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 0;
+}
+
+.data-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table .stock {
+  margin-left: 0;
+}
+
+.data-table a {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.cell-main,
+.cell-sub {
+  display: block;
+}
+
+.cell-sub {
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.data-table .when .cell-main {
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.chart-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.trend-host {
+  position: relative;
+  margin: 4px 0 12px;
+}
+
+.trend {
+  display: block;
+  touch-action: pan-y;
+}
+
+.trend:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.trend-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.trend-dot {
+  fill: var(--accent);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.trend-cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.trend-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-end {
+  fill: var(--fg);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-tip {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.trend-tip[hidden] {
+  display: none;
+}
+
+.trend-tip strong {
+  font-size: 0.875rem;
+  color: var(--fg);
+}
+
+@media (max-width: 30rem) {
+  .detail {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .detail-body {
+    padding: 16px;
+  }
 }
 
 a {

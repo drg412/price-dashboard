@@ -103,6 +103,10 @@ price-dashboard/
 | method | `ebay_search` / `shopify_handle` / `camel_rss` |
 | locator | search query, product handle, or RSS URL |
 | variant | optional; `;`-separated terms that must pick exactly one variant, e.g. `16G; 500GB; US` |
+| part | optional; this listing's exact part number, overriding the item's `mpn` |
+| version | optional; the label for an interchangeable version, e.g. `Black`. Requires `part` |
+
+An item that doesn't care about color has one listing per accepted color, each with its own exact part number. Same model, material and LED only: a color that changes any of those is a different item. The dashboard headlines the cheapest buyable version.
 
 **prices.csv** — one row per observation, never edited
 
@@ -116,6 +120,8 @@ price-dashboard/
 | currency | USD |
 | stock_status | `in_stock` / `out_of_stock` / `preorder` / `unknown` |
 | source_url | listing URL |
+| part | the listing's `part` (blank if none, and on rows from before this column) |
+| version | the listing's `version` (same) |
 
 Landed cost = price + shipping (+ import fees where known). The dashboard compares landed cost, not sticker price.
 
@@ -180,6 +186,8 @@ Steps:
 - [ ] Store API keys as GitHub Actions secrets, never in the repo
 - [x] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set
 - [x] Items without a target show a "lowest price seen" marker when the current best price matches the lowest recorded
+- [x] Any-color items: track every accepted color by part number and headline the cheapest buyable one
+- [x] Cards show the winning color, lowest seen, price change and options; clicking a card opens every current price, stats, a price chart and the full history (`site/detail.js`)
 
 ---
 
@@ -187,7 +195,7 @@ Steps:
 
 - [ ] Scheduled workflow (~4x/day), with jittered minutes
 - [ ] Highlight items at or below target on the dashboard (no alerts sent)
-- [ ] Price history chart per item
+- [x] Price history chart per item (in the item detail view)
 - [ ] Keep the scheduled workflow from being auto-disabled (public repos pause schedules after 60 days without activity)
 
 ## Phase 4 — More sources

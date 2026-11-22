@@ -10,6 +10,7 @@ item has a manufacturer part number, the page's "mpn" or "sku" must match it
 (compared with spaces and punctuation removed) or nothing is recorded.
 """
 
+import functools
 import json
 import re
 import urllib.error
@@ -17,7 +18,7 @@ import urllib.request
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 
-from . import USER_AGENT, FetchError, normalize_part
+from . import USER_AGENT, FetchError, listing_part, normalize_part
 
 LD_JSON = re.compile(
     r"<script[^>]+type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>",
@@ -39,6 +40,8 @@ AVAILABILITY = {
 }
 
 
+# Several versions can share one page; a run asks the store for it only once.
+@functools.lru_cache(maxsize=64)
 def load_page(url: str) -> str:
     request = urllib.request.Request(
         url, headers={"Accept": "text/html", "User-Agent": USER_AGENT}
@@ -153,7 +156,7 @@ def fetch(store_url: str, listing: dict, item: dict) -> dict:
             "listing address must be an https page on the store's own site"
         )
 
-    seen = observe(load_page(url), mpn=item.get("mpn", ""))
+    seen = observe(load_page(url), mpn=listing_part(listing, item))
     return {
         "price": seen["price"],
         "shipping": "",  # not part of the product's structured data

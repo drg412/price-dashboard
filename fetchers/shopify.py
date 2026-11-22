@@ -54,14 +54,25 @@ def term_matches(term: str, option: str) -> bool:
     return term == option or (len(term) > 2 and term in option)
 
 
-def pick_variant(product: dict, terms: list[str]) -> dict:
-    """Return the single variant whose options satisfy every term."""
+def pick_variant(product: dict, terms: list[str], mpn: str = "") -> dict:
+    """Return the single variant whose options satisfy every term.
+
+    A variant whose SKU is exactly the part number takes priority, so a page
+    selling "K05ALMOC21" beside the bundle "K05ALMOC21&K09ALGYC32" resolves to
+    the item alone.
+    """
     variants = product.get("variants") or []
     if not variants:
         raise FetchError("product has no variants")
-    matches = [
+    wanted = normalize_part(mpn)
+    exact = [
         variant
         for variant in variants
+        if wanted and normalize_part(str(variant.get("sku") or "")) == wanted
+    ]
+    matches = [
+        variant
+        for variant in exact or variants
         if all(
             any(term_matches(term, option) for option in variant_options(variant))
             for term in terms
@@ -106,7 +117,7 @@ def observe(
     product: dict, *, mpn: str = "", variant_terms: list[str] | None = None
 ) -> dict:
     """Turn product data into price, stock status and the matched variant id."""
-    variant = pick_variant(product, variant_terms or [])
+    variant = pick_variant(product, variant_terms or [], mpn)
     check_part_number(variant, mpn)
     cents = variant.get("price")
     if not isinstance(cents, int) or cents <= 0:

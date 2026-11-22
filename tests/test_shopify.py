@@ -99,6 +99,27 @@ class Observe(unittest.TestCase):
         }
         self.assertEqual(observe(product, mpn="3725Z")["stock_status"], "unknown")
 
+    def test_exact_sku_wins_over_bundles_containing_it(self):
+        product = {
+            "variants": [
+                variant("Light & Sheath", "K05ALMOC21& A03PCBE011", 12593, vid=1),
+                variant("Light", "K05ALMOC21", 10799, vid=2),
+                variant("Light & Dot", "K05ALMOC21& K09ALGYC32", 14699, vid=3),
+            ]
+        }
+        seen = observe(product, mpn="K05ALMOC21")
+        self.assertEqual((seen["variant_id"], seen["price"]), (2, "107.99"))
+
+    def test_part_number_found_only_in_bundles_is_ambiguous(self):
+        product = {
+            "variants": [
+                variant("Light & Sheath", "K05ALMOC21& A03PCBE011", 12593, vid=1),
+                variant("Light & Dot", "K05ALMOC21& K09ALGYC32", 14699, vid=2),
+            ]
+        }
+        with self.assertRaises(FetchError):
+            observe(product, mpn="K05ALMOC21")
+
     def test_zero_price_is_refused(self):
         product = {"variants": [variant("Default Title", "3725Z", 0)]}
         with self.assertRaises(FetchError):

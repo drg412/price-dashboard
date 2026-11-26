@@ -71,6 +71,19 @@ class Observe(unittest.TestCase):
         seen = observe(CONFIGS, variant_terms=["AU"])
         self.assertEqual(seen["variant_id"], 13)
 
+    def test_short_term_matches_the_first_word_of_an_option(self):
+        # Seen 2026-11-25: the store moved "(Pre-order)" onto the plug option.
+        product = {
+            "variants": [
+                variant(f"16G + 500GB / Navy Blue / {plug}", "BL/EQ14", 38900, vid=i)
+                for i, plug in enumerate(
+                    ["USB Hub", "US (Pre-order)", "AU (Pre-order)"], start=20
+                )
+            ]
+        }
+        seen = observe(product, variant_terms=["16G", "US"])
+        self.assertEqual((seen["variant_id"], seen["stock_status"]), (21, "preorder"))
+
     def test_ambiguous_listing_is_refused(self):
         with self.assertRaises(FetchError):
             observe(CONFIGS, variant_terms=["500GB"])

@@ -15,6 +15,7 @@ page really is the wanted item before reporting a price:
 
 import functools
 import json
+import re
 import urllib.error
 import urllib.request
 from decimal import Decimal
@@ -51,10 +52,14 @@ def variant_options(variant: dict) -> list[str]:
 
 def term_matches(term: str, option: str) -> bool:
     """A term matches an option it equals, or (if longer than 2 characters)
-    one that contains it. Short terms such as 'US' must match exactly so they
-    cannot hit unrelated text."""
+    one that contains it. A short term such as 'US' must be the option's whole
+    first word, so it matches 'US (Pre-order)' but not 'USB' or 'AU'."""
     term, option = term.strip().lower(), option.strip().lower()
-    return term == option or (len(term) > 2 and term in option)
+    if term == option:
+        return True
+    if len(term) > 2:
+        return term in option
+    return re.match(rf"{re.escape(term)}(?![a-z0-9])", option) is not None
 
 
 def pick_variant(product: dict, terms: list[str], mpn: str = "") -> dict:

@@ -201,6 +201,7 @@ Steps:
 ## Phase 4 — More sources
 
 - [ ] Run the "verify" stores in the registry through a Shopify / structured-data checker; update `check_method`
+- [ ] Walmart via camelmart.com (camelcamelcamel's Walmart tracker, launched 2026). Checked 2026-11-27: like camelcamelcamel, its site is behind a bot challenge but its feeds (`/top_drops/feed`, `/alerts/<id>.xml`) answer scripts, so `fetchers/camel_rss.py` should extend to it with its own private feed variable and a Walmart store entry
 - [ ] Structured-data (schema.org) generic fetcher
 - [ ] Home Depot / Lowe's via a search or shopping API (Brave Search API, ~$5 per 1,000 searches with $5/month credit, is a candidate)
 - [ ] Optional paid Amazon current-price source if RSS proves too limited (Bright Data free tier: 5,000 records/month)

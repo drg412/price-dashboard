@@ -1,8 +1,9 @@
-"""Read Amazon prices from a camelcamelcamel "Product Alerts" RSS feed.
+"""Read Amazon and Walmart prices from camelcamelcamel's "Product Alerts" feeds.
 
-camelcamelcamel's web pages turn scripts away, and its per-product feeds are
-gone, but each account has an alerts feed. It lists every price watch that is
-at or below its desired price, each with the current Amazon price:
+camelcamelcamel (Amazon) and its sister site camelmart (Walmart) turn scripts
+away from their web pages, and their per-product feeds are gone, but each
+account has an alerts feed. It lists every price watch that is at or below its
+desired price, each with the current price:
 
     <item>
       <title>KNIPEX 87 01 250, 10 in. Cobra ... is now available for $35.99</title>
@@ -10,16 +11,19 @@ at or below its desired price, each with the current Amazon price:
         <a href="https://camelcamelcamel.com/product/B000X4J2H0">...</a></description>
     </item>
 
-So a watch whose desired price is set above the Amazon price appears on every
+So a watch whose desired price is set above the store's price appears on every
 check. A watch above its desired price is missing from the feed, which is
 reported as a failure rather than guessed at.
 
-The feed's address contains a private ID, so it is never stored in a file: it
-comes from the CAMEL_ALERTS_URL environment variable (a GitHub Actions secret
-when run there), and it must never appear in an error message.
+Both sites share one login and one alerts ID; only the host differs. The feed's
+address contains that private ID, so it is never stored in a file: it comes
+from the CAMEL_ALERTS_URL environment variable (the camelcamelcamel address; a
+GitHub Actions secret when run there), and it must never appear in an error
+message.
 
-A listing's locator is the product's Amazon ID (ASIN). The entry is found by
-its camelcamelcamel product link, and its title must contain the part number.
+A listing's locator is the store's own product ID: the ASIN on Amazon, the item
+number on Walmart. The entry is found by its product link, and when the item
+has a part number, the entry's title must contain it.
 """
 
 import functools
@@ -29,13 +33,36 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlsplit, urlunsplit
 
 from . import USER_AGENT, FetchError, listing_part, normalize_part
 
 FEED_VARIABLE = "CAMEL_ALERTS_URL"
+FEED_HOST = "camelcamelcamel.com"
+
+# Store host -> (tracker host, product ID pattern, product page path on the store)
+TRACKERS = {
+    "www.amazon.com": ("camelcamelcamel.com", r"[A-Z0-9]{10}", "/dp/{id}"),
+    "www.walmart.com": ("camelmart.com", r"\d{5,15}", "/ip/{id}"),
+}
 
 
-@functools.lru_cache(maxsize=1)
+def tracker_for(store_url: str) -> tuple[str, str, str]:
+    host = urlsplit(store_url).netloc.lower()
+    if host not in TRACKERS:
+        raise FetchError(f"no camelcamelcamel tracker for {host}")
+    return TRACKERS[host]
+
+
+def feed_url(base: str, tracker_host: str) -> str:
+    """The alerts feed on one tracker, from the camelcamelcamel feed address."""
+    parts = urlsplit(base.strip())
+    if parts.netloc.lower() != FEED_HOST or not parts.path.startswith("/alerts/"):
+        raise FetchError(f"{FEED_VARIABLE} is not a camelcamelcamel alerts feed")
+    return urlunsplit(parts._replace(netloc=tracker_host))
+
+
+@functools.lru_cache(maxsize=4)
 def load_feed(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
@@ -61,20 +88,27 @@ def feed_entries(feed: bytes) -> list[dict]:
     ]
 
 
-def observe(entries: list[dict], *, asin: str, mpn: str = "") -> dict:
-    """Find the entry for one Amazon product and read its current price."""
-    asin = asin.strip().upper()
-    if not re.fullmatch(r"[A-Z0-9]{10}", asin):
-        raise FetchError(f"locator {asin!r} is not an Amazon ID (ASIN)")
-    link = re.compile(rf"camelcamelcamel\.com/product/{asin}(?![A-Za-z0-9])")
+def observe(
+    entries: list[dict],
+    *,
+    product_id: str,
+    tracker_host: str = FEED_HOST,
+    id_pattern: str = r"[A-Z0-9]{10}",
+    mpn: str = "",
+) -> dict:
+    """Find the entry for one product and read its current price."""
+    product_id = product_id.strip().upper()
+    if not re.fullmatch(id_pattern, product_id):
+        raise FetchError(f"locator {product_id!r} is not a product ID for this store")
+    link = re.compile(rf"{re.escape(tracker_host)}/product/{product_id}(?![A-Za-z0-9])")
     found = [entry for entry in entries if link.search(entry["description"])]
     if not found:
         raise FetchError(
-            "not in the alerts feed; the Amazon price is above the watch's "
+            "not in the alerts feed; the price is above the watch's "
             "desired price, or there is no watch for this product"
         )
     if len(found) > 1:
-        raise FetchError(f"{len(found)} alerts feed entries name {asin}")
+        raise FetchError(f"{len(found)} alerts feed entries name {product_id}")
     entry = found[0]
 
     wanted = normalize_part(mpn)
@@ -92,24 +126,29 @@ def observe(entries: list[dict], *, asin: str, mpn: str = "") -> dict:
         raise FetchError(f"unexpected price {price}")
     return {
         "price": str(price.quantize(Decimal("0.01"))),
-        # The watch is on the "Amazon" price, which exists only while Amazon
-        # itself sells the product.
+        # The tracked price is the store's own (sold by Amazon, or by Walmart),
+        # which exists only while the store itself has the product.
         "stock_status": "in_stock",
     }
 
 
 def fetch(store_url: str, listing: dict, item: dict) -> dict:
-    url = os.environ.get(FEED_VARIABLE, "").strip()
-    if not url:
+    base = os.environ.get(FEED_VARIABLE, "").strip()
+    if not base:
         raise FetchError(f"set {FEED_VARIABLE} to the camelcamelcamel alerts feed")
-    asin = listing["locator"].strip().upper()
+    tracker_host, id_pattern, page = tracker_for(store_url)
+    product_id = listing["locator"].strip().upper()
     seen = observe(
-        feed_entries(load_feed(url)), asin=asin, mpn=listing_part(listing, item)
+        feed_entries(load_feed(feed_url(base, tracker_host))),
+        product_id=product_id,
+        tracker_host=tracker_host,
+        id_pattern=id_pattern,
+        mpn=listing_part(listing, item),
     )
     return {
         "price": seen["price"],
         "shipping": "",  # not in the feed
         "currency": "USD",
         "stock_status": seen["stock_status"],
-        "source_url": f"{store_url.rstrip('/')}/dp/{asin}",
+        "source_url": store_url.rstrip("/") + page.format(id=product_id),
     }

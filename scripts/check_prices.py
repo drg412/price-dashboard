@@ -22,9 +22,10 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from fetchers import PRICE_FIELDS, FetchError, shopify, structured
+from fetchers import PRICE_FIELDS, FetchError, camel_rss, shopify, structured
 
 METHODS = {
+    "camel_rss": camel_rss.fetch,
     "shopify_handle": shopify.fetch,
     "structured_data": structured.fetch,
 }

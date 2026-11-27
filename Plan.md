@@ -14,7 +14,7 @@ Standalone project. Not built on or tied to any other project.
 | Data storage | CSV files are the source of truth; a script rebuilds a SQLite database from them on each run |
 | Store registry | One registry with category tags (not one registry per category): `stores.csv`, `brands.csv`, `store_brands.csv` |
 | Product matching | By manufacturer part number, never by title ("KTC" = Kyoto Tool *and* Kipper Tool Company) |
-| Amazon | camelcamelcamel per-product RSS feeds first; Keepa free alerts as backup; paid Amazon data API only if needed |
+| Amazon | camelcamelcamel account alerts feed (per-product feeds no longer exist); Keepa as backup; paid Amazon data API only if needed |
 | Home Depot / Lowe's | Not scraped directly (Akamai blocks it). Read via a search/shopping API later; treat stock as a hint |
 | Language / tooling | Python, standard library where possible, Ruff for formatting and linting |
 | Hosting | Cloudflare Workers (static assets) behind Cloudflare Access (email one-time-code login) |
@@ -179,10 +179,10 @@ Each test item exercises a **different data source** (or a new wrinkle in one), 
 Steps:
 - [ ] Register an eBay developer account; get a sandbox keyset, request production access (review can take a few days — start early)
 - [x] Confirm Freer Tool / Ko-ken USA serve `/products.json` — checked 2026-11-15: `/products.json` is blocked (HTTP 429) on every Shopify store tried, but the per-product `/products/{handle}.js` works on Ko-ken USA and returns SKU, barcode, price, compare-at price and availability. Freer Tool runs Shopify but no product page has been confirmed yet
-- [ ] Set up a camelcamelcamel watch on item 3 and **inspect what its RSS feed contains** (current price every time, or only entries on change?)
+- [x] Set up a camelcamelcamel watch on item 3 and **inspect what its RSS feed contains** — checked 2026-11-27: product pages are behind a Cloudflare bot challenge and the per-product RSS links are gone, but feeds are not challenged. The account's "Product Alerts" feed (`camelcamelcamel.com/alerts/<private id>.xml`, linked from the Price Watches page) lists every watch at or below its desired price, each with the **current** Amazon price and a link containing the ASIN. Setting a watch's desired price above the Amazon price therefore gives a reading on every check. The feed's address is private: it lives only in the `CAMEL_ALERTS_URL` environment variable (a GitHub Actions secret once checks are scheduled). camelcamelcamel itself refreshes a product's price only every day or few days
 - [x] Confirm bee-link.com serves `/products.json` and that the EQ14 variants (RAM/SSD/LAN) are distinguishable in it — checked 2026-11-15 via `/products/beelink-eq14-n150.js`: variants are distinguishable by option values (RAM+SSD, colour, power adapter), pre-order is marked in the variant title, and the compare-at price is a separate field ($479 beside the $389 selling price)
 - [x] Confirm Zoro and Ace Hardware product pages expose structured price data to a script — checked 2026-11-15: they do not. Both answer a plain request with a 403 bot challenge, so item 5 is tracked instead through Celebration Hardware, an independent store whose page carries part number 4000-6 and UPC 031724400067 as structured data. Country Boy Hardware also lists 4000-6 but describes a vinyl hose with a different UPC, so it is left out. Lowe's (the listing that names it Zero-G) still waits for the search/shopping API in Phase 4. KC Tool, by contrast, turned out to run Shopify, so item 3 gets its cross-store comparison through the Shopify fetcher
-- [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format — Shopify (`fetchers/shopify.py`) and structured data (`fetchers/structured.py`) done 2026-11-15, both run by `scripts/check_prices.py`; items 2, 3 (KC Tool side), 4 and 5 are tracked. eBay and camelcamelcamel remain
+- [ ] Write the four fetchers (eBay, Shopify, camelcamelcamel, structured data); each returns rows in the `prices.csv` format — Shopify (`fetchers/shopify.py`) and structured data (`fetchers/structured.py`) done 2026-11-15, both run by `scripts/check_prices.py`; items 2, 3 (KC Tool side), 4 and 5 are tracked. camelcamelcamel (`fetchers/camel_rss.py`, method `camel_rss`, locator = ASIN) done 2026-11-27; item 3 is tracked on Amazon too. eBay remains
 - [ ] Store API keys as GitHub Actions secrets, never in the repo
 - [x] Watchlist cards on the dashboard: best landed price, which store, link; plus target and gap to target when a target is set
 - [x] Items without a target show a "lowest price seen" marker when the current best price matches the lowest recorded
@@ -193,7 +193,7 @@ Steps:
 
 ## Phase 3 — Automation and history
 
-- [ ] Scheduled workflow (~4x/day), with jittered minutes
+- [ ] Scheduled workflow (~4x/day), with jittered minutes; pass the `CAMEL_ALERTS_URL` secret to the price checker
 - [ ] Highlight items at or below target on the dashboard (no alerts sent)
 - [x] Price history chart per item (in the item detail view)
 - [ ] Keep the scheduled workflow from being auto-disabled (public repos pause schedules after 60 days without activity)

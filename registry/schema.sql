@@ -13,7 +13,7 @@ CREATE TABLE stores (
     brand_focus     TEXT,
     check_method    TEXT NOT NULL,      -- how the tracker reads prices
     fallback_method TEXT,
-    difficulty      TEXT CHECK (difficulty IN ('Easy', 'Hard', 'Unknown')),
+    difficulty      TEXT CHECK (difficulty IN ('Easy', 'Medium', 'Hard', 'Unknown')),
     status          TEXT CHECK (status IN ('Active', 'Verify', 'Inactive')),
     notes           TEXT,
     source          TEXT

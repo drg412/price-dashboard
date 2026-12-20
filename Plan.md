@@ -193,10 +193,10 @@ Steps:
 
 ## Phase 3 — Automation and history
 
-- [ ] Scheduled workflow (~4x/day), with jittered minutes; pass the `CAMEL_ALERTS_URL` secret to the price checker
+- [ ] Scheduled workflow (~4x/day), with jittered minutes; pass the `CAMEL_ALERTS_URL` secret to the price checker. Written 2026-12-20 as `.github/workflows/check-prices.yml` in the **private data repo**, not this one: it commits prices with the built-in `GITHUB_TOKEN` (no personal token), schedules in private repos are not paused for inactivity, and the secrets sit beside the data. It checks out this repo for the code, runs `check_prices.py`, commits `data/prices.csv` plus `data/last_check.log`, then POSTs the Workers Builds deploy hook (secret `CLOUDFLARE_DEPLOY_HOOK`; Deploy Hooks exist for Workers since April 2026) so the dashboard rebuilds with the new data. Waiting on the owner to add both secrets and confirm a first run
 - [ ] Highlight items at or below target on the dashboard (no alerts sent)
 - [x] Price history chart per item (in the item detail view)
-- [ ] Keep the scheduled workflow from being auto-disabled (public repos pause schedules after 60 days without activity)
+- [x] Keep the scheduled workflow from being auto-disabled (public repos pause schedules after 60 days without activity): avoided by running it from the private data repo
 
 ## Phase 4 — More sources
 

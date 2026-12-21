@@ -655,6 +655,12 @@ button.game:focus-visible {
   display: block;
 }
 
+.game-tv {
+  display: block;
+  font-weight: 600;
+  color: var(--fg);
+}
+
 .link-button {
   padding: 0;
   border: 0;

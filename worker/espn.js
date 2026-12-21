@@ -17,8 +17,9 @@
 //     opponentScore, detail, situation }
 //
 // getDayGames() resolves to every game in a league on one day:
-//   [{ date, state: "pre" | "in" | "post", detail, situation,
+//   [{ date, state: "pre" | "in" | "post", detail, situation, broadcast,
 //      away: Side, home: Side }]   Side = { abbr, name, score, winner }
+//   broadcast is the TV channel(s), e.g. "ESPN, ABC", or null.
 //
 // situation is null except during a game, and then only for the parts ESPN
 // gives (football: who has the ball, down and distance):
@@ -100,6 +101,16 @@ function situationOf(competition) {
   return { possession, downDistance, redZone: situation.isRedZone === true };
 }
 
+// The national TV channel(s), e.g. "ESPN, ABC". The scoreboard lists names;
+// the per-game summary lists media.
+function broadcastOf(competition) {
+  const names = (competition?.broadcasts ?? []).flatMap((b) =>
+    Array.isArray(b.names) ? b.names : [b.media?.shortName],
+  );
+  const channels = [...new Set(names.map((n) => String(n ?? "").trim()).filter(Boolean))];
+  return channels.join(", ") || null;
+}
+
 // Reduce one ESPN event to the game as seen by our team.
 function describe(event, abbr) {
   const competition = event?.competitions?.[0];
@@ -160,6 +171,7 @@ export async function getDayGames(league, day) {
         state: type.state ?? "pre",
         detail: type.shortDetail ?? type.description ?? "",
         situation: situationOf(competition),
+        broadcast: broadcastOf(competition),
         away: side(competitors.find((c) => c.homeAway === "away") ?? competitors[1]),
         home: side(competitors.find((c) => c.homeAway === "home") ?? competitors[0]),
       };
@@ -335,9 +347,6 @@ export async function getGameDetail(league, id) {
 
   const venue = summary.gameInfo?.venue;
   const city = [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", ");
-  const broadcast = (competition.broadcasts ?? [])
-    .map((b) => text(b.media?.shortName ?? b.names?.[0]))
-    .filter(Boolean);
 
   return {
     id: String(id),
@@ -346,7 +355,7 @@ export async function getGameDetail(league, id) {
     detail: type.shortDetail ?? type.description ?? "",
     date: competition.date ?? null,
     venue: [text(venue?.fullName), city].filter(Boolean).join(" · ") || null,
-    broadcast: [...new Set(broadcast)].join(", ") || null,
+    broadcast: broadcastOf(competition),
     away,
     home,
     periods: periodLabels(league, periodCount),

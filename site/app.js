@@ -538,6 +538,9 @@ function renderGame(game, timezone, league) {
       hour: "numeric",
       minute: "2-digit",
     }).format(new Date(game.date));
+    if (game.broadcast) {
+      status.append(element("span", "game-tv", game.broadcast));
+    }
   } else {
     status.textContent = game.detail || "Final";
   }

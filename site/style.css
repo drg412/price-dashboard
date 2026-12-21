@@ -630,6 +630,45 @@ a:focus-visible {
   font-weight: 700;
 }
 
+/* A game tile is a button that opens the game in full. */
+button.game {
+  display: block;
+  width: 100%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.game:hover {
+  border-color: var(--accent);
+}
+
+button.game:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.game-status,
+.game-down {
+  display: block;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-button:hover,
+.link-button:focus-visible {
+  text-decoration: underline;
+}
+
 .game-row.has-ball {
   color: var(--fg);
 }
@@ -652,6 +691,106 @@ a:focus-visible {
 .game-down.red-zone,
 .team-down.red-zone {
   color: var(--live);
+}
+
+/* Game in full (game.js) */
+
+.game-board {
+  margin-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.game-side.has-ball {
+  color: var(--fg);
+}
+
+.game-side-name .cell-main {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.game-side-score {
+  font-size: 1.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.game-detail-status {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.game-detail-status .live-badge {
+  margin-left: 0;
+}
+
+.game-now {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.game-last-play .cell-sub {
+  margin-bottom: 2px;
+}
+
+.win-label {
+  font-size: 0.875rem;
+}
+
+.win-bar {
+  display: flex;
+  height: 8px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--line);
+}
+
+.win-away {
+  background: var(--accent);
+}
+
+.win-home {
+  flex: 1;
+}
+
+.plays {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plays li {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.plays li:last-child {
+  border-bottom: 0;
+}
+
+.play-text {
+  display: block;
+}
+
+.data-table td.total {
+  font-weight: 700;
 }
 
 .game-status {

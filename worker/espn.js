@@ -27,6 +27,20 @@
 //
 // getLeagueNews() resolves to:
 //   [{ headline, url, source, published }]
+//
+// getGameDetail() resolves to one game in full (every part but the teams may
+// be empty, depending on the sport and how far the game has got):
+//   { id, league, state, detail, date, venue, broadcast,
+//     away: GameSide, home: GameSide, periods: ["1", "2", "3", "4", "OT"],
+//     situation: { possession, downDistance, redZone, lastPlay } | null,
+//     winProbability: { away, home } | null,      // whole percents, live only
+//     drive: { team, summary, plays: [Play] } | null,   // newest play first
+//     scoring: [{ period, clock, team, text, away, home }],
+//     stats: [{ label, away, home }],
+//     leaders: [{ category, away: Leader | null, home: Leader | null }] }
+//   GameSide = { abbr, name, record, score, linescores: [number], hasBall }
+//   Play = { period, clock, downDistance, text }   Leader = { name, value }
+// Game ids come from the id field of getDayGames() and getTeam() games.
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
@@ -105,6 +119,7 @@ function describe(event, abbr) {
     state: type.state, // "pre" | "in" | "post"
     completed: type.completed === true,
     game: {
+      id: String(event.id),
       date: new Date(time).toISOString(),
       timeValid: event.timeValid !== false,
       home: us.homeAway === "home",
@@ -140,6 +155,7 @@ export async function getDayGames(league, day) {
       }
       const type = competition.status?.type ?? {};
       return {
+        id: String(event.id),
         date: new Date(time).toISOString(),
         state: type.state ?? "pre",
         detail: type.shortDetail ?? type.description ?? "",
@@ -150,6 +166,197 @@ export async function getDayGames(league, day) {
     })
     .filter(Boolean)
     .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
+}
+
+// Periods in regulation; later ones are overtime (extra innings in baseball).
+const REGULATION_PERIODS = { nfl: 4, nba: 4, nhl: 3, mlb: 9 };
+
+// Team stats worth a row in a football game, in ESPN's own labels. Other
+// sports show the first rows ESPN gives.
+const FOOTBALL_STATS = [
+  "Total Yards",
+  "Passing",
+  "Rushing",
+  "1st Downs",
+  "3rd down efficiency",
+  "4th down efficiency",
+  "Red Zone (Made-Att)",
+  "Turnovers",
+  "Sacks-Yards Lost",
+  "Penalties",
+  "Possession",
+];
+const OTHER_STATS_SHOWN = 10;
+const DRIVE_PLAYS_SHOWN = 12;
+
+const text = (value) => String(value ?? "").trim();
+
+function periodLabels(league, count) {
+  const regulation = REGULATION_PERIODS[league] ?? count;
+  return Array.from({ length: count }, (_, i) => {
+    if (i < regulation || league === "mlb") {
+      return String(i + 1);
+    }
+    return i === regulation ? "OT" : `${i - regulation + 1}OT`;
+  });
+}
+
+function percent(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.round(number * 100) : null;
+}
+
+export async function getGameDetail(league, id) {
+  const summary = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/summary?event=${id}`);
+  const competition = summary.header?.competitions?.[0];
+  const competitors = competition?.competitors ?? [];
+  if (competitors.length !== 2) {
+    throw new Error("ESPN game has no teams");
+  }
+  const type = competition.status?.type ?? {};
+  const state = type.state ?? "pre";
+  const byId = new Map(competitors.map((c) => [String(c.team?.id), c]));
+  const abbrOf = (teamId) => byId.get(String(teamId))?.team?.abbreviation ?? null;
+
+  const sideOf = (homeAway) => {
+    const c = competitors.find((x) => x.homeAway === homeAway);
+    return {
+      abbr: c?.team?.abbreviation ?? "?",
+      name: c?.team?.displayName ?? c?.team?.shortDisplayName ?? "?",
+      record: c?.record?.[0]?.summary ?? null,
+      score: c && state !== "pre" ? scoreOf(c) : null,
+      linescores: (c?.linescores ?? []).map((l) => Number(l.displayValue ?? l.value) || 0),
+      hasBall: state === "in" && c?.possession === true,
+    };
+  };
+  const away = sideOf("away");
+  const home = sideOf("home");
+  const periodCount = Math.max(away.linescores.length, home.linescores.length);
+
+  // Football: the drive under way and its latest play.
+  const current = summary.drives?.current;
+  const plays = current?.plays ?? [];
+  const latest = plays.at(-1);
+  let drive = null;
+  if (current && plays.length > 0) {
+    drive = {
+      team: current.team?.abbreviation ?? null,
+      summary: text(current.description),
+      plays: plays
+        .slice(-DRIVE_PLAYS_SHOWN)
+        .reverse()
+        .map((play) => ({
+          period: play.period?.number ?? null,
+          clock: text(play.clock?.displayValue),
+          downDistance: text(play.start?.downDistanceText) || null,
+          text: text(play.text),
+        }))
+        .filter((play) => play.text),
+    };
+  }
+
+  let situation = null;
+  if (state === "in") {
+    const holder = [away, home].find((side) => side.hasBall);
+    const end = latest?.end ?? {};
+    const toEndzone = Number(end.yardsToEndzone);
+    situation = {
+      possession: holder?.abbr ?? abbrOf(end.team?.id),
+      downDistance: text(end.downDistanceText) || null,
+      redZone: Number.isFinite(toEndzone) && toEndzone > 0 && toEndzone <= 20,
+      lastPlay: text(latest?.text) || null,
+    };
+    if (!situation.possession && !situation.downDistance && !situation.lastPlay) {
+      situation = null;
+    }
+  }
+
+  const lastChance = Array.isArray(summary.winprobability)
+    ? summary.winprobability.at(-1)
+    : null;
+  const homeChance = percent(lastChance?.homeWinPercentage);
+  const winProbability =
+    state === "in" && homeChance !== null ? { home: homeChance, away: 100 - homeChance } : null;
+
+  const scoring = (summary.scoringPlays ?? []).map((play) => ({
+    period: play.period?.number ?? null,
+    clock: text(play.clock?.displayValue),
+    team: play.team?.abbreviation ?? abbrOf(play.team?.id),
+    text: text(play.text) || text(play.type?.text),
+    away: Number.isFinite(Number(play.awayScore)) ? Number(play.awayScore) : null,
+    home: Number.isFinite(Number(play.homeScore)) ? Number(play.homeScore) : null,
+  }));
+
+  // Team stats, matched by label between the two teams.
+  const statTeams = summary.boxscore?.teams ?? [];
+  const statsFor = (homeAway) => {
+    const entry =
+      statTeams.find((t) => t.homeAway === homeAway) ??
+      statTeams.find((t) => t.team?.abbreviation === (homeAway === "away" ? away : home).abbr);
+    return new Map((entry?.statistics ?? []).map((s) => [text(s.label), text(s.displayValue)]));
+  };
+  const awayStats = statsFor("away");
+  const homeStats = statsFor("home");
+  const labels =
+    league === "nfl"
+      ? FOOTBALL_STATS.filter((label) => awayStats.has(label) || homeStats.has(label))
+      : [...new Set([...awayStats.keys(), ...homeStats.keys()])].slice(0, OTHER_STATS_SHOWN);
+  const stats = labels
+    .filter(Boolean)
+    .map((label) => ({ label, away: awayStats.get(label) ?? "–", home: homeStats.get(label) ?? "–" }));
+
+  // Leaders: the top player in each category, for each team.
+  const leaderTeams = new Map(
+    (summary.leaders ?? []).map((entry) => [entry.team?.abbreviation, entry.leaders ?? []]),
+  );
+  const categories = [];
+  for (const list of leaderTeams.values()) {
+    for (const category of list) {
+      const name = text(category.displayName);
+      if (name && !categories.includes(name)) {
+        categories.push(name);
+      }
+    }
+  }
+  const leaderOf = (abbr, category) => {
+    const found = (leaderTeams.get(abbr) ?? []).find((c) => text(c.displayName) === category);
+    const top = found?.leaders?.[0];
+    const name = text(top?.athlete?.shortName ?? top?.athlete?.displayName);
+    return name ? { name, value: text(top.displayValue) } : null;
+  };
+  const leaders = categories
+    .slice(0, 5)
+    .map((category) => ({
+      category,
+      away: leaderOf(away.abbr, category),
+      home: leaderOf(home.abbr, category),
+    }))
+    .filter((row) => row.away || row.home);
+
+  const venue = summary.gameInfo?.venue;
+  const city = [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", ");
+  const broadcast = (competition.broadcasts ?? [])
+    .map((b) => text(b.media?.shortName ?? b.names?.[0]))
+    .filter(Boolean);
+
+  return {
+    id: String(id),
+    league: league.toUpperCase(),
+    state,
+    detail: type.shortDetail ?? type.description ?? "",
+    date: competition.date ?? null,
+    venue: [text(venue?.fullName), city].filter(Boolean).join(" · ") || null,
+    broadcast: [...new Set(broadcast)].join(", ") || null,
+    away,
+    home,
+    periods: periodLabels(league, periodCount),
+    situation,
+    winProbability,
+    drive: state === "in" ? drive : null,
+    scoring,
+    stats,
+    leaders,
+  };
 }
 
 export async function getLeagueNews(league, limit = 10) {

@@ -141,7 +141,7 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
   - Generated in the browser from the date alone: no events, no schedules, no external data
   - Weeks start on Sunday; days from neighboring months shown dimmed or blank
   - Rolls over to the next day/month automatically if the page is left open past midnight
-- [x] **Sports** — two sections, built 2026-11-15 (`worker/` serves `/api/sports`; settings are `TEAMS`, `FEATURED_LEAGUE` and `TIMEZONE` in `wrangler.jsonc`)
+- [x] **Sports** — two sections, built 2026-11-15 (`worker/` serves `/api/sports`; settings are `TEAMS`, `FEATURED_LEAGUE` and `TIMEZONE` in `wrangler.jsonc`). Added 2026-12-20: live football shows who has the ball and the down and distance; tapping any game opens it in full (`/api/game` from ESPN's per-game summary: score by period, current drive, last play, win chance, scoring, team stats, leaders), refreshing every 15 seconds while live and only while open
   - **Local sports:** Steelers (NFL), Penguins (NHL), Pirates (MLB). A team in season shows scores; a team out of season shows a team news feed instead
   - **NFL:** on a day with NFL games, the scores of every game that day; on a day without, a scrolling NFL news ticker. The "day" rolls over at 4 AM so late games stay up
   - **Team news source:** Google News' public RSS search by team name (`worker/news.js`), because ESPN has no per-team news feed; falls back to ESPN league news

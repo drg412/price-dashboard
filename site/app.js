@@ -494,9 +494,9 @@ function ballMark() {
 }
 
 // "2nd & 1 at DET 20", highlighted inside the red zone.
-function downLine(situation, className) {
+function downLine(situation, className, tag = "p") {
   const line = element(
-    "p",
+    tag,
     situation.redZone ? `${className} red-zone` : className,
     situation.downDistance,
   );
@@ -506,13 +506,17 @@ function downLine(situation, className) {
   return line;
 }
 
-function renderGame(game, timezone) {
-  const tile = element("div", "game");
+// One game in the league section. A tap opens the game in full (game.js).
+function renderGame(game, timezone, league) {
+  const tile = game.id ? gameButton(league, game.id, "game") : element("div", "game");
+  if (game.id) {
+    tile.setAttribute("aria-label", `${game.away.abbr} at ${game.home.abbr}: open game details`);
+  }
   const situation = game.state === "in" ? game.situation : null;
   for (const side of [game.away, game.home]) {
     const hasBall = situation?.possession === side.abbr;
     const row = element(
-      "p",
+      "span",
       ["game-row", side.winner && "winner", hasBall && "has-ball"].filter(Boolean).join(" "),
     );
     const name = element("span", "", side.abbr);
@@ -523,9 +527,9 @@ function renderGame(game, timezone) {
     tile.append(row);
   }
   if (situation?.downDistance) {
-    tile.append(downLine(situation, "game-down"));
+    tile.append(downLine(situation, "game-down", "span"));
   }
-  const status = element("p", "game-status");
+  const status = element("span", "game-status");
   if (game.state === "in") {
     status.append(element("span", "live-badge", "Live"), ` ${game.detail}`);
   } else if (game.state === "pre") {
@@ -559,7 +563,9 @@ function renderLeague(featured, timezone) {
   if (featured.games.length > 0) {
     setText("league-title", `${featured.league} today`);
     const games = element("div", "games");
-    games.append(...featured.games.map((game) => renderGame(game, timezone)));
+    games.append(
+      ...featured.games.map((game) => renderGame(game, timezone, featured.league)),
+    );
     body.replaceChildren(games);
   } else if (featured.news.length > 0) {
     setText("league-title", `${featured.league} news`);
@@ -607,6 +613,12 @@ function gameTime(game, timezone) {
 }
 
 const versus = (game) => `${game.home ? "vs" : "at"} ${game.opponent}`;
+
+function detailsButton(league, id) {
+  const button = gameButton(league, id, "link-button");
+  button.textContent = "Game details →";
+  return button;
+}
 const scoreLine = (game) => `${game.teamScore ?? "–"}–${game.opponentScore ?? "–"}`;
 
 function renderTeam(team, timezone) {
@@ -639,6 +651,9 @@ function renderTeam(team, timezone) {
     if (situation?.downDistance) {
       block.append(downLine(situation, "team-down"));
     }
+    if (team.live.id) {
+      block.append(detailsButton(team.league, team.live.id));
+    }
     return block;
   }
 
@@ -656,7 +671,11 @@ function renderTeam(team, timezone) {
       day: "numeric",
     }).format(new Date(team.last.date));
     line.append(`${scoreLine(team.last)} ${versus(team.last)}`);
-    block.append(line, element("p", "team-sub", `Last game, ${date}`));
+    const sub = element("p", "team-sub", `Last game, ${date}`);
+    if (team.last.id) {
+      sub.append(" · ", detailsButton(team.league, team.last.id));
+    }
+    block.append(line, sub);
   }
 
   block.append(
@@ -734,6 +753,7 @@ async function main() {
   every(WEATHER_REFRESH_MS, () => refreshWeather(config.location));
 
   setupDetail(config.location.timezone);
+  setupGames(config.location.timezone);
   refreshPrices();
   every(PRICES_REFRESH_MS, refreshPrices);
 

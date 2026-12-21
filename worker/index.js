@@ -1,5 +1,9 @@
 // The Worker runs only for requests that match no file in site/. It serves
-// /api/sports; everything else falls through to the static site's 404.
+// /api/sports and /api/game; everything else falls through to the static
+// site's 404.
+//
+// /api/game?league=nfl&id=401873138 answers with one game in full (see
+// getGameDetail in espn.js) plus refresh_seconds: 15 while it is live.
 //
 // /api/sports answers with:
 //   {
@@ -10,7 +14,13 @@
 //     } | null
 //   }
 
-import { getDayGames, getLeagueNews, getTeam, isSupportedLeague } from "./espn.js";
+import {
+  getDayGames,
+  getGameDetail,
+  getLeagueNews,
+  getTeam,
+  isSupportedLeague,
+} from "./espn.js";
 import { getTeamNews } from "./news.js";
 
 const MINUTE = 60 * 1000;
@@ -237,9 +247,86 @@ async function sports(env, ctx) {
   return json(body);
 }
 
+// One game in full. Fresh for 15 seconds while it is live, a minute when it is
+// about to start, otherwise longer. Cached like /api/sports, so several open
+// screens cost ESPN one request per interval.
+function gameRefreshSeconds(game, now) {
+  if (game.state === "in") {
+    return 15;
+  }
+  if (game.state === "pre") {
+    return Date.parse(game.date) - now < 30 * MINUTE ? 60 : 5 * 60;
+  }
+  return 60 * 60;
+}
+
+async function game(url, ctx) {
+  const league = String(url.searchParams.get("league") ?? "").toLowerCase();
+  const id = String(url.searchParams.get("id") ?? "");
+  if (!isSupportedLeague(league) || !/^\d{1,12}$/.test(id)) {
+    return json({ error: "Unknown game" }, 400);
+  }
+  const key = `game|${league}|${id}`;
+  const cached = memory.get(key);
+  if (cached && cached.expires > Date.now()) {
+    return json(cached.body);
+  }
+
+  const edgeCache = typeof caches === "undefined" ? null : caches.default;
+  const cacheKey = `https://sports.cache.invalid/${encodeURIComponent(key)}`;
+  if (edgeCache) {
+    const hit = await edgeCache.match(cacheKey);
+    if (hit) {
+      const body = await hit.json();
+      const expires = Date.parse(body.updated) + body.refresh_seconds * 1000;
+      if (expires > Date.now()) {
+        memory.set(key, { body, expires });
+        return json(body);
+      }
+    }
+  }
+
+  const now = Date.now();
+  let detail;
+  try {
+    detail = await getGameDetail(league, id);
+  } catch (error) {
+    if (cached) {
+      return json(cached.body); // stale beats nothing
+    }
+    throw error;
+  }
+  const body = {
+    ...detail,
+    updated: new Date(now).toISOString(),
+    refresh_seconds: gameRefreshSeconds(detail, now),
+  };
+  memory.set(key, { body, expires: now + body.refresh_seconds * 1000 });
+  if (edgeCache) {
+    const stored = new Response(JSON.stringify(body), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `public, max-age=${body.refresh_seconds}`,
+      },
+    });
+    ctx.waitUntil(edgeCache.put(cacheKey, stored));
+  }
+  return json(body);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/game") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      try {
+        return await game(url, ctx);
+      } catch {
+        return json({ error: "Game data unavailable" }, 502);
+      }
+    }
     if (url.pathname === "/api/sports") {
       if (request.method !== "GET") {
         return json({ error: "Method not allowed" }, 405);

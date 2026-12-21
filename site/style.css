@@ -108,8 +108,12 @@ p {
   transition: border-color 120ms;
 }
 
-.item:hover {
-  border-color: var(--accent);
+/* Only with a mouse: on a touch screen a finger passing over a card while
+   scrolling would count as hovering and leave the border lit. */
+@media (hover: hover) and (pointer: fine) {
+  .item:hover {
+    border-color: var(--accent);
+  }
 }
 
 /* The title button's click area covers the whole card. Links inside the card
@@ -122,6 +126,7 @@ p {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .item-open::after {
@@ -639,10 +644,13 @@ button.game {
   font: inherit;
   text-align: left;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-button.game:hover {
-  border-color: var(--accent);
+@media (hover: hover) and (pointer: fine) {
+  button.game:hover {
+    border-color: var(--accent);
+  }
 }
 
 button.game:focus-visible {

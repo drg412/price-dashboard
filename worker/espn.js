@@ -14,11 +14,16 @@
 //   }
 // where Game is:
 //   { date, timeValid, home, opponent, opponentName, teamScore,
-//     opponentScore, detail }
+//     opponentScore, detail, situation }
 //
 // getDayGames() resolves to every game in a league on one day:
-//   [{ date, state: "pre" | "in" | "post", detail,
+//   [{ date, state: "pre" | "in" | "post", detail, situation,
 //      away: Side, home: Side }]   Side = { abbr, name, score, winner }
+//
+// situation is null except during a game, and then only for the parts ESPN
+// gives (football: who has the ball, down and distance):
+//   { possession: "MIN" | null, downDistance: "2nd & 1 at DET 20" | null,
+//     redZone: boolean }
 //
 // getLeagueNews() resolves to:
 //   [{ headline, url, source, published }]
@@ -61,6 +66,26 @@ function scoreOf(competitor) {
   return Number.isFinite(value) ? value : null;
 }
 
+// The state of play in a game under way. ESPN names the team with the ball
+// by its id, so it is looked up among the game's two teams.
+function situationOf(competition) {
+  const situation = competition?.situation;
+  if (competition?.status?.type?.state !== "in" || !situation) {
+    return null;
+  }
+  const holder = (competition.competitors ?? []).find(
+    (c) => situation.possession && String(c.team?.id) === String(situation.possession),
+  );
+  const possession = holder?.team?.abbreviation ?? null;
+  const downDistance =
+    String(situation.downDistanceText || situation.shortDownDistanceText || "").trim() ||
+    null;
+  if (!possession && !downDistance) {
+    return null;
+  }
+  return { possession, downDistance, redZone: situation.isRedZone === true };
+}
+
 // Reduce one ESPN event to the game as seen by our team.
 function describe(event, abbr) {
   const competition = event?.competitions?.[0];
@@ -89,6 +114,7 @@ function describe(event, abbr) {
       teamScore: scoreOf(us),
       opponentScore: scoreOf(them),
       detail: type.shortDetail ?? type.description ?? "",
+      situation: situationOf(competition),
     },
   };
 }
@@ -117,6 +143,7 @@ export async function getDayGames(league, day) {
         date: new Date(time).toISOString(),
         state: type.state ?? "pre",
         detail: type.shortDetail ?? type.description ?? "",
+        situation: situationOf(competition),
         away: side(competitors.find((c) => c.homeAway === "away") ?? competitors[1]),
         home: side(competitors.find((c) => c.homeAway === "home") ?? competitors[0]),
       };

@@ -630,6 +630,30 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.game-row.has-ball {
+  color: var(--fg);
+}
+
+.ball {
+  font-size: 0.8em;
+}
+
+.game-down,
+.team-down {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.team-down {
+  font-size: 0.9375rem;
+}
+
+.game-down.red-zone,
+.team-down.red-zone {
+  color: var(--live);
+}
+
 .game-status {
   margin-top: 4px;
   font-size: 0.8125rem;

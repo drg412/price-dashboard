@@ -484,15 +484,46 @@ function newsTicker(items) {
   return ticker;
 }
 
+// A football after the name of the team that has the ball.
+function ballMark() {
+  const ball = element("span", "ball", "🏈");
+  ball.setAttribute("role", "img");
+  ball.setAttribute("aria-label", "has the ball");
+  ball.title = "Has the ball";
+  return ball;
+}
+
+// "2nd & 1 at DET 20", highlighted inside the red zone.
+function downLine(situation, className) {
+  const line = element(
+    "p",
+    situation.redZone ? `${className} red-zone` : className,
+    situation.downDistance,
+  );
+  if (situation.redZone) {
+    line.title = "Red zone";
+  }
+  return line;
+}
+
 function renderGame(game, timezone) {
   const tile = element("div", "game");
+  const situation = game.state === "in" ? game.situation : null;
   for (const side of [game.away, game.home]) {
-    const row = element("p", side.winner ? "game-row winner" : "game-row");
-    row.append(
-      element("span", "", side.abbr),
-      element("span", "", game.state === "pre" ? "" : (side.score ?? "–")),
+    const hasBall = situation?.possession === side.abbr;
+    const row = element(
+      "p",
+      ["game-row", side.winner && "winner", hasBall && "has-ball"].filter(Boolean).join(" "),
     );
+    const name = element("span", "", side.abbr);
+    if (hasBall) {
+      name.append(" ", ballMark());
+    }
+    row.append(name, element("span", "", game.state === "pre" ? "" : (side.score ?? "–")));
     tile.append(row);
+  }
+  if (situation?.downDistance) {
+    tile.append(downLine(situation, "game-down"));
   }
   const status = element("p", "game-status");
   if (game.state === "in") {
@@ -599,6 +630,15 @@ function renderTeam(team, timezone) {
       element("p", "team-main", `${scoreLine(team.live)} ${versus(team.live)}`),
       element("p", "team-sub", team.live.detail),
     );
+    const situation = team.live.situation;
+    if (situation?.possession) {
+      const ball = element("p", "team-sub");
+      ball.append(ballMark(), ` ${situation.possession} ball`);
+      block.append(ball);
+    }
+    if (situation?.downDistance) {
+      block.append(downLine(situation, "team-down"));
+    }
     return block;
   }
 

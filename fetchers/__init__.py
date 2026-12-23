@@ -35,7 +35,7 @@ PRICE_FIELDS = (
     "version",
 )
 
-USER_AGENT = "price-dashboard (personal price tracker)"
+USER_AGENT = "grandview (personal price tracker)"
 
 
 class FetchError(Exception):

@@ -1,6 +1,6 @@
-# Price Dashboard — Plan
+# Grandview — Plan
 
-A private, multi-device dashboard for tracking prices on items I want to buy, checked several times a day across multiple stores, plus (later) a cross-brand comparison search.
+A private, multi-device home dashboard: clock, weather, calendar, local sports and the NFL, and prices on items I want to buy, checked several times a day across multiple stores, plus (later) a cross-brand comparison search. Named after Grandview Avenue atop Mount Washington, where both inclines end and the whole city is in view. Called "Price Dashboard" until 2026-12-22, when it had outgrown prices; the repos, folders and web address may still carry the old name.
 
 Standalone project. Not built on or tied to any other project.
 

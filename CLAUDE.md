@@ -1,6 +1,6 @@
-# Price Dashboard
+# Grandview
 
-Private, multi-device price-tracking dashboard. Full plan, decisions and phases: see `Plan.md` (read it first).
+Private, multi-device home dashboard: clock, weather, calendar, sports and price tracking (formerly "Price Dashboard"; the repos, folders and Worker still use `price-dashboard`). Full plan, decisions and phases: see `Plan.md` (read it first).
 
 ## Conventions
 - Python, standard library where possible. Format and lint with Ruff.

@@ -1,0 +1,23 @@
+{
+  "name": "price-dashboard",
+  "private": true,
+  "license": "0BSD",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte": "^5.63.0",
+    "vite": "^8.4.5",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "workerd": false
+  }
+}

@@ -6,7 +6,8 @@
   "compatibility_date": "2026-11-01",
   "main": "worker/index.js",
   "assets": {
-    "directory": "./site",
+    // Built from site/ by scripts/build.py (npm run build).
+    "directory": "./dist",
     "binding": "ASSETS"
   },
   "vars": {

@@ -3,8 +3,11 @@ __pycache__/
 .ruff_cache/
 
 # Generated from the private watchlist; must never land in this public repo
-site/data.json
-site/config.json
+site/public/data.json
+site/public/config.json
+
+# The built page (npm run build), which Cloudflare serves
+dist/
 
 # Private data repo, fetched at build time by scripts/fetch_private_data.py
 private-data/

@@ -17,6 +17,7 @@ Standalone project. Not built on or tied to any other project.
 | Amazon | camelcamelcamel account alerts feed (per-product feeds no longer exist); Keepa as backup; paid Amazon data API only if needed |
 | Home Depot / Lowe's | Not scraped directly (Akamai blocks it). Read via a search/shopping API later; treat stock as a hint |
 | Language / tooling | Python, standard library where possible, Ruff for formatting and linting |
+| Page | Svelte 5 built with Vite (not SvelteKit), a deliberate exception to "standard library where possible"; see "Front end: Svelte" |
 | Hosting | Cloudflare Workers (static assets) behind Cloudflare Access (email one-time-code login) |
 | Public vs. private | Code in a public, open-source repo; watchlist and price history in a private repo |
 | Test items | Tone RH3VHS (eBay), a Ko-ken item (Shopify), Knipex Cobra 87 01 250 (camelcamelcamel), Beelink EQ14 N150 16GB/500GB (Shopify + Amazon), Teknor Apex Zero-G 6 ft leader hose (structured data) |
@@ -28,7 +29,7 @@ Standalone project. Not built on or tied to any other project.
 
 ## Hosting (decided)
 
-**Cloudflare Workers (static assets) + Cloudflare Access.** Cloudflare builds and deploys the `site/` folder from GitHub on every push (`wrangler.jsonc` names the folder); Access puts a login wall in front of it (email one-time code). Zero Trust's free tier covers up to 50 users.
+**Cloudflare Workers (static assets) + Cloudflare Access.** Cloudflare builds the page from `site/` into `dist/` and deploys it from GitHub on every push (`wrangler.jsonc` names the folder); Access puts a login wall in front of it (email one-time code). Zero Trust's free tier covers up to 50 users.
 
 Originally planned on Cloudflare Pages. Switched on 2026-11-15, before anything was deployed, because the dashboard now labels Pages the legacy workflow and steers new projects to Workers.
 
@@ -60,11 +61,12 @@ GitHub Actions (cron, ~4x/day)
        └─ camel_rss.py   camelcamelcamel product RSS feeds (Amazon)
   └─ append new rows → data/prices.csv
   └─ build_db.py → SQLite (registry + watchlist + prices)
-  └─ build_site.py → site/data.json (current best price per item, history)
+  └─ build_site.py → site/public/data.json (current best price per item, history)
+  └─ Vite builds site/ → dist/, which Cloudflare serves
   └─ commit + push → host redeploys the static site
 
 Browser (any device)
-  └─ site/index.html reads data.json
+  └─ index.html reads data.json
   └─ header widgets (clock, weather) run live in the browser
 ```
 
@@ -77,7 +79,7 @@ price-dashboard/
 ├── watchlist/           items.csv, listings.csv
 ├── data/                prices.csv (append-only price observations)
 ├── fetchers/            ebay.py, shopify.py, camel_rss.py
-├── site/                index.html, app.js, style.css, data.json (generated)
+├── site/                index.html; src/ (Svelte, styles); public/ (copied as is, incl. data.json)
 └── .github/workflows/   check-prices.yml
 ```
 
@@ -205,6 +207,23 @@ Steps:
 - [ ] Structured-data (schema.org) generic fetcher
 - [ ] Home Depot / Lowe's via a search or shopping API (Brave Search API, ~$5 per 1,000 searches with $5/month credit, is a candidate)
 - [ ] Optional paid Amazon current-price source if RSS proves too limited (Bright Data free tier: 5,000 records/month)
+
+## Front end: Svelte
+
+Decided 2026-12-22: move the page to Svelte 5 for components, animations and live-reload development. Moved one section at a time, so the page keeps working throughout.
+
+Plain Svelte + Vite rather than SvelteKit. The page's security policy (`site/public/_headers`) runs only script files from the site itself, never inline scripts, so text from stores, news feeds or ESPN can never run as code even if a bug let it into the page as HTML. SvelteKit starts with an inline script; it can work under such a policy (`kit.csp` in hash mode), but the hash would have to be kept in step between the page and `_headers` on every build, for routing and server rendering a one-page site does not use. Worth revisiting if the site grows to several pages.
+
+Layout: `site/index.html` is the page; `site/src/` holds what Vite bundles (`main.js` mounts the Svelte components, `style.css`); `site/public/` is copied unchanged (`_headers`, the plain scripts not yet moved, the generated JSON). The Cloudflare build command is unchanged: `scripts/build.py` writes the JSON, then runs `npm run build` (Cloudflare installs the npm packages first, from `package-lock.json`, with the Node version in `.node-version`).
+
+Svelte rules for the security policy: no static `style="…"` attributes in templates (`style:` directives are fine), and transitions are fine (Svelte 5 runs them as Web Animations; checked 2026-12-22 under the real policy).
+
+- [x] Step 0: Node 26 LTS on the PC (Vite 8 needs 20.19+)
+- [x] Step 1: Svelte + Vite with no visible change (done 2026-12-22; every element's computed style matched before and after, phone and desktop)
+- [ ] Step 2: NFL section and game view as Svelte components, with animations. Then decide on Tailwind and new themes
+- [ ] Step 3: header cards and local sports
+- [ ] Step 4: watchlist and item view
+- [ ] Step 5: remove the plain scripts
 
 ## Phase 5 — Comparison search (later)
 

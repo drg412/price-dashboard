@@ -1,5 +1,6 @@
-"""Write the generated files the dashboard reads: site/config.json and site/data.json.
+"""Write the generated files the dashboard reads: config.json and data.json.
 
+Both go in site/public/, which the page build copies into dist/ unchanged.
 Both are built from the private data repo, are gitignored, and exist only in
 the deployed site (behind the login wall). Only the fields the browser needs
 are copied across; anything else in the private config stays private.
@@ -23,7 +24,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SITE = ROOT / "site"
+SITE = ROOT / "site" / "public"
 
 # A store that cannot sell the item right now should not win "best price".
 BUYABLE = ("in_stock", "preorder")

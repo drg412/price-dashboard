@@ -1,4 +1,5 @@
-// The Worker runs only for requests that match no file in site/. It serves
+// The Worker runs only for requests that match no file in the built site
+// (dist/, built from site/). It serves
 // /api/sports and /api/game; everything else falls through to the static
 // site's 404.
 //

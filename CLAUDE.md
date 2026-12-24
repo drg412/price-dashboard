@@ -9,6 +9,7 @@ Private, multi-device home dashboard: clock, weather, calendar, sports and price
 - Compare landed cost (price + shipping + known import fees), not sticker price. Ignore "compare-at" prices.
 - Stock status is one of: `in_stock`, `out_of_stock`, `preorder`, `unknown`.
 - The page is Svelte 5 built with Vite (not SvelteKit); see "Front end: Svelte" in `Plan.md`. The security policy (`site/public/_headers`) allows no inline scripts and no static `style="…"` attributes; use `style:` directives.
+- "Store" always means a shop (`stores.csv`, `store_id`). Svelte shared state lives in `*.svelte.js` modules named for what they hold (e.g. `watchlist.svelte.js`), using runes; never `svelte/store`, and never call them stores.
 
 ## Public vs. private
 - This repo (code) is public and open source, under the most permissive license.

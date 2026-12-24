@@ -13,6 +13,7 @@ Standalone project. Not built on or tied to any other project.
 | Scheduled checks | GitHub Actions on a schedule (no always-on machine at home) |
 | Data storage | CSV files are the source of truth; a script rebuilds a SQLite database from them on each run |
 | Store registry | One registry with category tags (not one registry per category): `stores.csv`, `brands.csv`, `store_brands.csv` |
+| The word "store" | Always means a shop: it is the shopper's word, used in the data, code and page alike. Considered renaming to "shop" on 2026-12-23 to avoid clashing with Svelte stores; kept, since Svelte 5 uses runes instead and the rename would touch the price history's header for no practical gain. Svelte shared state goes in `*.svelte.js` modules named for what they hold, using runes, never `svelte/store` |
 | Product matching | By manufacturer part number, never by title ("KTC" = Kyoto Tool *and* Kipper Tool Company) |
 | Amazon | camelcamelcamel account alerts feed (per-product feeds no longer exist); Keepa as backup; paid Amazon data API only if needed |
 | Home Depot / Lowe's | Not scraped directly (Akamai blocks it). Read via a search/shopping API later; treat stock as a hint |

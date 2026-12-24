@@ -1,6 +1,6 @@
 <!-- One local team in about three short lines: name and record, then the live
-     game or the last result, then the next game. Out-of-season team news sits
-     behind a News button. -->
+     game or the last result, then the next game. Out of season, the team's
+     headlines take turns underneath (NewsRotator). -->
 <script>
   import { place } from "../lib/config.svelte.js";
   import { gameTime, shortDay } from "../lib/format.js";
@@ -9,7 +9,7 @@
   import BallMark from "./BallMark.svelte";
   import DownLine from "./DownLine.svelte";
   import GameButton from "./GameButton.svelte";
-  import NewsList from "./NewsList.svelte";
+  import NewsRotator from "./NewsRotator.svelte";
 
   let { team } = $props();
 
@@ -94,10 +94,7 @@
         : "No upcoming game scheduled"}
     </p>
     {#if news.length > 0}
-      <details class="team-news">
-        <summary>News ({news.length})</summary>
-        <NewsList items={news} />
-      </details>
+      <NewsRotator items={news} />
     {/if}
   {/if}
 </div>

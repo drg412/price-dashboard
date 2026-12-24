@@ -69,3 +69,8 @@ export function timeAgo(isoTime) {
   }
   return `${Math.round(hours / 24)} days ago`;
 }
+
+// The small line under a headline: "ESPN · 3 h ago".
+export function newsMeta(item) {
+  return [item.source, item.published ? timeAgo(item.published) : ""].filter(Boolean).join(" · ");
+}

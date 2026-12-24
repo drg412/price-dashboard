@@ -582,24 +582,7 @@ a:focus-visible {
   text-decoration: underline;
 }
 
-/* News list (out-of-season teams) */
-
-.news {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.9375rem;
-}
-
-.news li {
-  padding: 6px 0;
-  border-top: 1px solid var(--line);
-}
-
-.news a {
-  display: block;
-  line-height: 1.35;
-}
+/* A headline's source and age (team news, ticker) */
 
 .news-meta {
   display: block;
@@ -1154,19 +1137,78 @@ button.game:focus-visible {
   color: #ffffff;
 }
 
-.team-news {
-  margin-top: 2px;
+/* A team's headlines taking turns (NewsRotator.svelte). All of them share one
+   grid cell; only the current one is visible, and they cross-fade. */
+.rotator {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
   font-size: 0.9375rem;
 }
 
-.team-news summary {
-  width: fit-content;
-  color: var(--accent);
+.rotator-stack {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.rotator-item {
+  grid-area: 1 / 1;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.6s ease,
+    visibility 0.6s;
+}
+
+.rotator-item.shown {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* At most two lines of headline, so a long one doesn't stretch the card. */
+.rotator-item a {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.rotator-next {
+  flex: none;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 
-.team-news .news {
-  margin-top: 4px;
+.rotator-next:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rotator-next:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rotator-item {
+    transition: none;
+  }
 }
 
 .sports {

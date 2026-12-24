@@ -6,13 +6,13 @@
      and scrolls like an ordinary list instead. -->
 <script>
   import { onMount } from "svelte";
-  import { timeAgo } from "../lib/format.js";
+  import { newsMeta } from "../lib/format.js";
   import { reducedMotion } from "../lib/motion.js";
   import NewsLink from "./NewsLink.svelte";
 
   let { items } = $props();
 
-  const SPEED = 40; // pixels per second
+  const SPEED = 60; // pixels per second
   const DRAG_THRESHOLD = 6; // pixels before a press counts as a drag
 
   let viewport;
@@ -29,8 +29,6 @@
   let swallowClick = false;
 
   const wrap = (x) => (width > 0 ? ((x % width) + width) % width : 0);
-  const meta = (item) =>
-    [item.source, item.published ? timeAgo(item.published) : ""].filter(Boolean).join(" · ");
 
   onMount(() => {
     if (reducedMotion) {
@@ -103,7 +101,7 @@
 {#snippet headline(item, copy)}
   <span class="ticker-item"
     ><NewsLink {item} tabindex={copy ? -1 : undefined} /><span
-      class="ticker-meta">{meta(item)}</span
+      class="ticker-meta">{newsMeta(item)}</span
     ></span
   >
 {/snippet}

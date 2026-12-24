@@ -1,3 +1,17 @@
 // Entry point for the page's bundled code. Svelte components are mounted
-// from here as each section moves over from the plain scripts in public/.
+// here as each section moves over from the plain scripts in public/.
 import "./style.css";
+import { mount } from "svelte";
+import GameDialog from "./game/GameDialog.svelte";
+import { loadConfig } from "./lib/config.svelte.js";
+import { startSports } from "./lib/sports.svelte.js";
+import Sports from "./sports/Sports.svelte";
+
+// The sports sections go just before the watchlist; the game view after the
+// item view, before the plain scripts.
+const main = document.querySelector("main");
+mount(Sports, { target: main, anchor: main.querySelector("section.watchlist") });
+mount(GameDialog, { target: document.body, anchor: document.querySelector("body > script") });
+
+loadConfig();
+startSports();

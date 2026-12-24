@@ -221,9 +221,15 @@ Svelte rules for the security policy: no static `style="…"` attributes in temp
 
 - [x] Step 0: Node 26 LTS on the PC (Vite 8 needs 20.19+)
 - [x] Step 1: Svelte + Vite with no visible change (done 2026-12-22; every element's computed style matched before and after, phone and desktop)
-- [ ] Step 2: NFL section and game view as Svelte components, with animations. Then decide on Tailwind and new themes
-- [ ] Step 3: header cards and local sports
-- [ ] Step 4: watchlist and item view
+- [ ] Step 2: all of sports (local teams, NFL section, game view), since they share one data feed (`/api/sports`, one timer) and the game view opens from both. Then decide on Tailwind and new themes
+  - [x] 2a: straight port, no visible change (done 2026-12-23: `site/src/sports/`, `site/src/game/`, shared state in `site/src/lib/sports.svelte.js` and `gameView.svelte.js`). Checked with fixed test data covering live, upcoming and final games, possession, red zone, a failed team and the game view live, final, pre-game and failing: every element's style, text and attributes matched, and opening, live refresh, Escape, back button, outside click, focus return and saved links behaved the same
+  - [ ] 2b: NFL week view and compact local sports. The NFL section follows the NFL week instead of the day: games today (or still live) are cards, later games an "upcoming" table, earlier games a "final" table with scores; ESPN's default scoreboard already returns the whole week. Games animate between table and cards (Svelte crossfade keyed by game id). The news ticker always sits at the bottom, restyled with smoother scrolling. Local sports shrinks to about one line per team; try team news both behind a toggle and merged into the ticker before choosing
+  - [ ] 2c: betting lines (spread and over/under from ESPN's scoreboard, DraftKings) in the table and on pre-game cards; after the game, the result against the line
+  - [ ] 2d: team view on clicking a team name (`#team/<league>/<abbr>`): record, division standing, full schedule linking to games, division table; new Worker route `/api/team`
+  - [ ] 2e: standings and playoff picture (ESPN `apis/v2/.../standings` has seeds and clinch codes); try both tabs in the NFL section and a separate view before choosing; new Worker route `/api/standings`
+  - [ ] 2f: game view extras: pre-game preview (line, both teams' injury reports, preview article), player box score, recap and highlights links after the final
+- [ ] Step 3: header cards (clock, weather, calendar, price status)
+- [ ] Step 4: watchlist and item view. Idea: a swipeable "Highlights" row (CSS scroll snap) of items that dropped, are at target or close to it, above the full list as a compact grid, rather than a carousel that hides most items
 - [ ] Step 5: remove the plain scripts
 
 ## Phase 5 — Comparison search (later)

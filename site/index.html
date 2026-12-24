@@ -71,17 +71,7 @@
       </article>
     </section>
 
-    <section class="card sports" aria-label="Local sports">
-      <h2>Local sports</h2>
-      <div class="teams" id="sports-teams">
-        <p class="muted">Loading…</p>
-      </div>
-    </section>
-
-    <section class="card sports" id="league" aria-labelledby="league-title" hidden>
-      <h2 id="league-title">&nbsp;</h2>
-      <div id="league-body"></div>
-    </section>
+    <!-- Sports sections (Svelte, src/sports/) are mounted here. -->
 
     <section class="watchlist" aria-label="Watchlist">
       <h2>Watchlist</h2>
@@ -95,13 +85,10 @@
     <div class="detail-body" id="detail-body"></div>
   </dialog>
 
-  <dialog class="detail" id="game-detail" aria-labelledby="game-title">
-    <div class="detail-body" id="game-body"></div>
-  </dialog>
+  <!-- The game view (Svelte, src/game/) is mounted here. -->
 
   <!-- Plain scripts in public/, copied unchanged; they move into Svelte one section at a time. -->
   <script src="/detail.js" defer></script>
-  <script src="/game.js" defer></script>
   <script src="/app.js" defer></script>
 </body>
 </html>

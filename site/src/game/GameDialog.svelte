@@ -1,10 +1,12 @@
-<!-- One game in full: score, live situation, drive, scoring, stats, leaders.
+<!-- One game in full: score, live situation, drive, scoring, betting line,
+     stats, leaders.
      State and refreshing live in lib/gameView.svelte.js. -->
 <script>
   import { onMount } from "svelte";
   import { place } from "../lib/config.svelte.js";
   import { gameTime } from "../lib/format.js";
   import { closeGame, gameView, onGameClosed, setupGames } from "../lib/gameView.svelte.js";
+  import { favoriteText, resultText } from "../lib/lines.js";
   import BallMark from "../sports/BallMark.svelte";
   import DownLine from "../sports/DownLine.svelte";
   import DataTable from "./DataTable.svelte";
@@ -45,6 +47,37 @@
         ].filter(([, value]) => value)
       : [],
   );
+
+  // The betting line as label/value rows; where it opened, when that differs.
+  const lineRows = $derived.by(() => {
+    const line = game?.line;
+    if (!line) {
+      return [];
+    }
+    const opened = (now, then) => (then !== null && then !== now ? ` (opened ${then})` : "");
+    const spread = favoriteText(line.spread, game.away, game.home);
+    const openSpread =
+      line.open?.spread === null || line.open?.spread === undefined
+        ? null
+        : favoriteText(line.open.spread, game.away, game.home);
+    const moneyline = line.moneyline
+      ? [
+          line.moneyline.away && `${game.away.abbr} ${line.moneyline.away}`,
+          line.moneyline.home && `${game.home.abbr} ${line.moneyline.home}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
+    return [
+      ["Spread", spread ? spread + opened(spread, openSpread) : ""],
+      [
+        "Over/under",
+        line.total === null ? "" : `${line.total}${opened(line.total, line.open?.total ?? null)}`,
+      ],
+      ["Moneyline", moneyline.replaceAll("-", "\u2212")],
+      ["Result", resultText(game) ?? ""],
+    ].filter(([, value]) => value);
+  });
 
   // A click on the dimmed area outside the panel lands on the dialog itself.
   function onBackdropClick(event) {
@@ -200,6 +233,20 @@
               </li>
             {/each}
           </ol>
+        </DetailSection>
+      {/if}
+
+      {#if lineRows.length > 0}
+        <DetailSection title="Betting line">
+          <dl class="facts">
+            {#each lineRows as [label, value]}
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            {/each}
+          </dl>
+          {#if game.line.provider}
+            <p class="muted small line-source">Line from {game.line.provider}.</p>
+          {/if}
         </DetailSection>
       {/if}
 

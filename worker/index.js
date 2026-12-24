@@ -12,7 +12,7 @@
 //     teams: [...],     // local teams: scores in season, news out of season
 //     featured: {       // one league: the week's (or day's) games, plus news
 //       league: "NFL", week: "Week 16" | null, games: [...], news: [...]
-//     } | null
+//     } | null          // each game carries its betting line (espn.js lineOf)
 //   The page sorts the games into today's cards, upcoming and final itself,
 //   by its own clock, so they move at the right time between refreshes.
 //   }
@@ -20,6 +20,7 @@
 import {
   getDayGames,
   getGameDetail,
+  getGameLine,
   getLeagueNews,
   getTeam,
   getWeekGames,
@@ -31,6 +32,8 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const MAX_TEAMS = 8;
 const NEWS_TTL = 15 * MINUTE;
+const LINE_TTL = 7 * 24 * HOUR; // a finished game's closing line never changes
+const NO_LINE_TTL = HOUR; // ESPN had none; ask again later
 const TEAM_NEWS_COUNT = 3; // headlines shown for an out-of-season team
 const DEFAULT_TIMEZONE = "America/New_York";
 
@@ -55,6 +58,42 @@ async function remember(key, ttl, load) {
     }
     throw error;
   }
+}
+
+// For values that hardly ever change (a finished game's line): kept in this
+// instance and in Cloudflare's cache for this data center, so a fresh
+// instance needn't ask ESPN again. ttlOf(value) gives the lifetime in ms.
+async function lasting(key, ctx, ttlOf, load) {
+  const hit = memory.get(key);
+  if (hit && hit.expires > Date.now()) {
+    return hit.body;
+  }
+  const edgeCache = typeof caches === "undefined" ? null : caches.default;
+  const cacheKey = `https://sports.cache.invalid/${encodeURIComponent(key)}`;
+  if (edgeCache) {
+    const stored = await edgeCache.match(cacheKey);
+    if (stored) {
+      const { value, expires } = await stored.json();
+      if (expires > Date.now()) {
+        memory.set(key, { body: value, expires });
+        return value;
+      }
+    }
+  }
+  const value = await load();
+  const ttl = ttlOf(value);
+  const expires = Date.now() + ttl;
+  memory.set(key, { body: value, expires });
+  if (edgeCache && ctx) {
+    const stored = new Response(JSON.stringify({ value, expires }), {
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": `public, max-age=${Math.round(ttl / 1000)}`,
+      },
+    });
+    ctx.waitUntil(edgeCache.put(cacheKey, stored));
+  }
+  return value;
 }
 
 function parseTeams(setting) {
@@ -114,7 +153,28 @@ async function localTeam({ league, abbr }, now) {
 // Leagues played in weeks show the whole week; the others show the day.
 const WEEKLY_LEAGUES = new Set(["nfl"]);
 
-async function featuredLeague(league, timezone, now) {
+// ESPN's scoreboard drops a game's line once it is over, so finished games
+// fetch their closing line, once (it never changes).
+async function addClosingLines(league, games, ctx) {
+  await Promise.all(
+    games
+      .filter((game) => game.state === "post" && !game.line && game.id)
+      .map(async (game) => {
+        try {
+          game.line = await lasting(
+            `line|${league}|${game.id}`,
+            ctx,
+            (line) => (line ? LINE_TTL : NO_LINE_TTL),
+            () => getGameLine(league, game.id, game.away.abbr, game.home.abbr),
+          );
+        } catch {
+          // Shown without a line.
+        }
+      }),
+  );
+}
+
+async function featuredLeague(league, timezone, now, ctx) {
   if (!isSupportedLeague(league)) {
     return null;
   }
@@ -128,6 +188,7 @@ async function featuredLeague(league, timezone, now) {
   if (schedule.status === "fulfilled") {
     featured.week = schedule.value.label;
     featured.games = schedule.value.games;
+    await addClosingLines(league, featured.games, ctx);
   } else {
     featured.error = true;
   }
@@ -171,13 +232,14 @@ function refreshSeconds(teams, featured, now) {
   return seconds;
 }
 
-async function build(teams, env, previous) {
+async function build(teams, env, ctx, previous) {
   const now = Date.now();
   const [featured, ...results] = await Promise.all([
     featuredLeague(
       String(env.FEATURED_LEAGUE ?? "").trim().toLowerCase(),
       env.TIMEZONE || DEFAULT_TIMEZONE,
       now,
+      ctx,
     ),
     ...teams.map((team) =>
       localTeam(team, now).catch(() => {
@@ -216,7 +278,7 @@ function json(body, status = 200) {
 async function sports(env, ctx) {
   const teams = parseTeams(env.TEAMS);
   const id = [
-    "v4", // bump when the answer's shape changes, so old cached answers are skipped
+    "v5", // bump when the answer's shape changes, so old cached answers are skipped
     teams.map((t) => t.key).join(","),
     env.FEATURED_LEAGUE ?? "",
     env.TIMEZONE ?? "",
@@ -241,7 +303,7 @@ async function sports(env, ctx) {
     }
   }
 
-  const body = await build(teams, env, cached?.body);
+  const body = await build(teams, env, ctx, cached?.body);
   memory.set(id, { body, expires: Date.now() + body.refresh_seconds * 1000 });
   if (edgeCache) {
     const stored = new Response(JSON.stringify(body), {

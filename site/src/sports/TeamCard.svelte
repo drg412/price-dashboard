@@ -4,7 +4,9 @@
 <script>
   import { place } from "../lib/config.svelte.js";
   import { gameTime, shortDay } from "../lib/format.js";
+  import { favoriteText } from "../lib/lines.js";
   import { prefs } from "../lib/prefs.svelte.js";
+  import { sports } from "../lib/sports.svelte.js";
   import BallMark from "./BallMark.svelte";
   import DownLine from "./DownLine.svelte";
   import GameButton from "./GameButton.svelte";
@@ -27,6 +29,16 @@
       return "T";
     }
     return last.teamScore > last.opponentScore ? "W" : "L";
+  });
+  // The next game's betting line, when that game is in the league section's
+  // list (the NFL week); the team schedule itself carries no lines.
+  const nextLine = $derived.by(() => {
+    const next = team.next;
+    if (!next?.id || sports.featured?.league !== team.league) {
+      return null;
+    }
+    const game = sports.featured.games?.find((g) => g.id === next.id);
+    return game?.line ? favoriteText(game.line.spread, game.away, game.home) : null;
   });
   const news = $derived(
     prefs.teamNews === "toggle" && Array.isArray(team.news) ? team.news : [],
@@ -79,7 +91,7 @@
     {/if}
     <p class="team-sub">
       {team.next
-        ? `Next: ${gameTime(team.next, place.timezone)} ${versus(team.next)}`
+        ? `Next: ${gameTime(team.next, place.timezone)} ${versus(team.next)}${nextLine ? ` · ${nextLine}` : ""}`
         : "No upcoming game scheduled"}
     </p>
     {#if news.length > 0}

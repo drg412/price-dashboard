@@ -864,11 +864,19 @@ button.game:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+/* Rows lay out by the list's own width, not the screen's: on a narrow list
+   the betting line drops to a second row under the teams. */
+.slate {
+  container-type: inline-size;
+}
+
 .slate-row {
   display: grid;
-  grid-template-columns: 4.75rem 1fr auto;
+  /* Teams get at most 10rem, so the line stays near them on a wide list. */
+  grid-template-columns: 4.75rem minmax(6.5rem, 10rem) minmax(0, 1fr) 5.5rem;
+  grid-template-areas: "time teams line tv";
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   width: 100%;
   padding: 7px 6px;
   border: 0;
@@ -883,8 +891,81 @@ button.game:focus-visible {
 }
 
 .final .slate-row {
-  grid-template-columns: 4.5rem auto 4.5rem 1fr;
-  gap: 10px;
+  grid-template-columns: 4.5rem auto 4.5rem minmax(0, 1fr) auto;
+  grid-template-areas: "away at home line note";
+  column-gap: 10px;
+}
+
+@container (width < 30rem) {
+  .slate-row {
+    grid-template-columns: 4.75rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "time teams tv"
+      ". line line";
+  }
+
+  .final .slate-row {
+    grid-template-columns: 4.5rem auto 4.5rem minmax(0, 1fr);
+    grid-template-areas:
+      "away at home note"
+      "line line line line";
+  }
+}
+
+.slate-time {
+  grid-area: time;
+}
+
+.slate-teams {
+  grid-area: teams;
+}
+
+.slate-tv {
+  grid-area: tv;
+}
+
+.slate-note {
+  grid-area: note;
+}
+
+.slate-away {
+  grid-area: away;
+}
+
+.final .at {
+  grid-area: at;
+}
+
+.slate-home {
+  grid-area: home;
+}
+
+.slate-line {
+  grid-area: line;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.final .slate-line {
+  padding-left: 8px;
+}
+
+@container (width < 30rem) {
+  .final .slate-line {
+    padding-left: 0;
+  }
+}
+
+.line-source {
+  margin-top: 8px;
+}
+
+/* A betting line on a game card: below the time and channel. */
+.game-line {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 @media (hover: hover) and (pointer: fine) {

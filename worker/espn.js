@@ -18,8 +18,10 @@
 //
 // getDayGames() resolves to every game in a league on one day:
 //   [{ id, date, state: "pre" | "in" | "post", detail, situation, broadcast,
-//      away: Side, home: Side }]   Side = { abbr, name, score, winner }
+//      line, away: Side, home: Side }]   Side = { abbr, name, score, winner }
 //   broadcast is the TV channel(s), e.g. "ESPN, ABC", or null.
+//   line is the betting line (see lineOf) or null; ESPN's scoreboard drops it
+//   once a game is over, so getGameLine() fetches it for finished games.
 // getWeekGames() resolves to the current week's games (football), in the same
 // form: { label: "Week 16", games: [...] }.
 //
@@ -40,7 +42,8 @@
 //     drive: { team, summary, plays: [Play] } | null,   // newest play first
 //     scoring: [{ period, clock, team, text, away, home }],
 //     stats: [{ label, away, home }],
-//     leaders: [{ category, away: Leader | null, home: Leader | null }] }
+//     leaders: [{ category, away: Leader | null, home: Leader | null }],
+//     line }
 //   GameSide = { abbr, name, record, score, linescores: [number], hasBall }
 //   Play = { period, clock, downDistance, text }   Leader = { name, value }
 // Game ids come from the id field of getDayGames() and getTeam() games.
@@ -101,6 +104,96 @@ function situationOf(competition) {
     return null;
   }
   return { possession, downDistance, redZone: situation.isRedZone === true };
+}
+
+// The betting line, read from any of ESPN's three odds formats (the
+// scoreboard's odds, the game summary's pickcenter, the core API's odds) into:
+//   { provider: "DraftKings", spread, total,
+//     open: { spread, total } | null, moneyline: { away: "+117", home: "-138" } | null }
+// spread is the home team's line: negative when the home team is favored
+// (PIT -2.5 at home is -2.5), positive when the away team is, 0 for a pick'em.
+// total is the over/under. Any number can be null. ESPN's betting links are
+// left out on purpose.
+function lineOf(odds, awayAbbr, homeAbbr) {
+  if (!odds || typeof odds !== "object") {
+    return null;
+  }
+  const number = (value) => {
+    const raw = String(value ?? "").trim().replace(/^[ou]/i, "");
+    if (/^(even|pk|pick)/i.test(raw)) {
+      return 0;
+    }
+    const parsed = Number(raw);
+    return raw !== "" && Number.isFinite(parsed) ? parsed : null;
+  };
+  const american = (value) => {
+    const raw = String(value ?? "").trim();
+    if (raw === "" || !Number.isFinite(Number(raw))) {
+      return /^even$/i.test(raw) ? "EVEN" : null;
+    }
+    return Number(raw) > 0 && !raw.startsWith("+") ? `+${raw}` : raw;
+  };
+
+  // "PIT -2.5" names the favorite, so it settles which side the number is on.
+  let spread = null;
+  const details = String(odds.details ?? "").trim();
+  const named = /^([A-Z]{2,4})\s+([-+]?\d+(?:\.\d+)?)$/i.exec(details);
+  if (named) {
+    const favorite = named[1].toUpperCase();
+    const points = Math.abs(Number(named[2]));
+    if (favorite === homeAbbr) {
+      spread = points === 0 ? 0 : -points;
+    } else if (favorite === awayAbbr) {
+      spread = points;
+    }
+  } else if (/^(even|pk|pick)/i.test(details)) {
+    spread = 0;
+  }
+  spread ??= number(odds.spread);
+  const total = number(odds.overUnder);
+  if (spread === null && total === null) {
+    return null;
+  }
+
+  // Opening numbers: scoreboard and pickcenter put them under pointSpread and
+  // total; the core API under each team's odds and open.total.
+  const openSpread =
+    number(odds.pointSpread?.home?.open?.line) ??
+    number(odds.homeTeamOdds?.open?.pointSpread?.american);
+  const openTotal =
+    number(odds.total?.over?.open?.line) ?? number(odds.open?.total?.american);
+  const away =
+    american(odds.moneyline?.away?.close?.odds) ?? american(odds.awayTeamOdds?.moneyLine);
+  const home =
+    american(odds.moneyline?.home?.close?.odds) ?? american(odds.homeTeamOdds?.moneyLine);
+
+  return {
+    provider: String(odds.provider?.displayName ?? odds.provider?.name ?? "").trim() || null,
+    spread,
+    total,
+    open: openSpread !== null || openTotal !== null ? { spread: openSpread, total: openTotal } : null,
+    moneyline: away || home ? { away, home } : null,
+  };
+}
+
+// The pre-game line from a list of providers. ESPN may also list the
+// sportsbook's in-game odds ("DraftKings - Live Odds"), even first; after a
+// game those hold the last in-game numbers, not the closing line.
+function pregameOdds(list) {
+  return [...(Array.isArray(list) ? list : [])]
+    .filter((odds) => !/live/i.test(`${odds?.provider?.name ?? ""} ${odds?.provider?.displayName ?? ""}`))
+    .sort((a, b) => (a.provider?.priority ?? 99) - (b.provider?.priority ?? 99))[0];
+}
+
+// The closing line of one game, for games the scoreboard no longer lines.
+// ESPN's core API answers with about 10 KB per game, against about 650 KB for
+// the full game summary.
+export async function getGameLine(league, id, awayAbbr, homeAbbr) {
+  const [sport, name] = LEAGUE_PATHS[league].split("/");
+  const odds = await getJson(
+    `https://sports.core.api.espn.com/v2/sports/${sport}/leagues/${name}/events/${id}/competitions/${id}/odds`,
+  );
+  return lineOf(pregameOdds(odds.items), awayAbbr, homeAbbr);
 }
 
 // The national TV channel(s), e.g. "ESPN, ABC". The scoreboard lists names;
@@ -189,6 +282,8 @@ function scoreboardGames(scoreboard) {
         return null;
       }
       const type = competition.status?.type ?? {};
+      const away = side(competitors.find((c) => c.homeAway === "away") ?? competitors[1]);
+      const home = side(competitors.find((c) => c.homeAway === "home") ?? competitors[0]);
       return {
         id: String(event.id),
         date: new Date(time).toISOString(),
@@ -198,8 +293,9 @@ function scoreboardGames(scoreboard) {
         detail: type.shortDetail ?? type.description ?? "",
         situation: situationOf(competition),
         broadcast: broadcastOf(competition),
-        away: side(competitors.find((c) => c.homeAway === "away") ?? competitors[1]),
-        home: side(competitors.find((c) => c.homeAway === "home") ?? competitors[0]),
+        line: lineOf(pregameOdds(competition.odds), away.abbr, home.abbr),
+        away,
+        home,
       };
     })
     .filter(Boolean)
@@ -391,6 +487,7 @@ export async function getGameDetail(league, id) {
     scoring,
     stats,
     leaders,
+    line: lineOf(pregameOdds(summary.pickcenter), away.abbr, home.abbr),
   };
 }
 

@@ -34,7 +34,7 @@ const MAX_TEAMS = 8;
 const NEWS_TTL = 15 * MINUTE;
 const LINE_TTL = 7 * 24 * HOUR; // a finished game's closing line never changes
 const NO_LINE_TTL = HOUR; // ESPN had none; ask again later
-const TEAM_NEWS_COUNT = 3; // headlines shown for an out-of-season team
+const TEAM_NEWS_COUNT = 6; // headlines taking turns for an out-of-season team
 const DEFAULT_TIMEZONE = "America/New_York";
 
 // Best-effort cache inside this Worker instance. Cloudflare may run several

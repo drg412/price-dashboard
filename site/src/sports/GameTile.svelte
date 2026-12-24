@@ -1,7 +1,9 @@
-<!-- One game in the league section. A tap opens the game in full. -->
+<!-- One game in the league section. A tap opens the game in full. A score
+     that changes pops, so a touchdown catches the eye. -->
 <script>
   import { place } from "../lib/config.svelte.js";
   import { timeOfDay } from "../lib/format.js";
+  import { pop } from "../lib/motion.js";
   import BallMark from "./BallMark.svelte";
   import DownLine from "./DownLine.svelte";
   import GameButton from "./GameButton.svelte";
@@ -13,10 +15,11 @@
 
 {#snippet content()}
   {#each [game.away, game.home] as side}
-    {@const hasBall = situation?.possession === side.abbr}
+    {const hasBall = $derived(situation?.possession === side.abbr)}
     <span class={["game-row", side.winner && "winner", hasBall && "has-ball"]}
-      ><span>{side.abbr}{#if hasBall}{" "}<BallMark />{/if}</span><span
-        >{game.state === "pre" ? "" : (side.score ?? "–")}</span
+      ><span>{side.abbr}{#if hasBall}{" "}<BallMark />{/if}</span><span class="game-score"
+        >{#key side.score}<span in:pop>{game.state === "pre" ? "" : (side.score ?? "–")}</span
+          >{/key}</span
       ></span
     >
   {/each}

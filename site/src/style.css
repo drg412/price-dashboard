@@ -817,22 +817,170 @@ button.game:focus-visible {
   margin-left: 0;
 }
 
-/* League news ticker */
+/* League week: today's cards, "Coming up" and "Final" lists, headlines */
+
+.league-body {
+  display: grid;
+  /* minmax(0, …): the ticker's strip is far wider than the screen on purpose;
+     without this the column would grow to fit it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.slate-title {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* "Coming up" and "Final" side by side when there is room. */
+.slates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 20px 32px;
+  align-items: start;
+}
+
+.slate-day + .slate-day {
+  margin-top: 12px;
+}
+
+.slate-day-label {
+  margin: 0 0 2px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.slate-games {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slate-game + .slate-game {
+  border-top: 1px solid var(--line);
+}
+
+.slate-row {
+  display: grid;
+  grid-template-columns: 4.75rem 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.final .slate-row {
+  grid-template-columns: 4.5rem auto 4.5rem 1fr;
+  gap: 10px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.slate-row:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+
+.slate-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.slate-time,
+.slate-tv,
+.slate-note {
+  color: var(--muted);
+}
+
+.slate-tv,
+.slate-note {
+  justify-self: end;
+  font-size: 0.8125rem;
+}
+
+.slate-teams {
+  font-weight: 600;
+}
+
+.at {
+  margin: 0 8px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.final .at {
+  margin: 0;
+}
+
+.slate-side {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.slate-side.winner {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.game-score > span {
+  display: inline-block;
+}
+
+/* Headlines ticker. Moved frame by frame from NewsTicker.svelte. */
 
 .ticker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.ticker-label {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ticker-window {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-  mask-image: linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  /* Sideways drags move the strip; up and down still scroll the page. */
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.ticker-window:active {
+  cursor: grabbing;
 }
 
 .ticker-track {
   display: flex;
   width: max-content;
-  animation: ticker 60s linear infinite;
-}
-
-.ticker:hover .ticker-track,
-.ticker:focus-within .ticker-track {
-  animation-play-state: paused;
+  will-change: transform;
 }
 
 .ticker-group {
@@ -840,31 +988,47 @@ button.game:focus-visible {
   flex-shrink: 0;
 }
 
-.ticker-group a {
+.ticker-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
   white-space: nowrap;
 }
 
-.ticker-group a::after {
-  content: "•";
-  display: inline-block;
-  margin: 0 1.25rem;
+.ticker-item::after {
+  content: "";
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin: 0 20px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.5;
+}
+
+.ticker-tag {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.ticker-item a {
+  -webkit-user-drag: none;
+}
+
+.ticker-meta {
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
-@keyframes ticker {
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ticker {
+  .ticker-window {
     overflow-x: auto;
     mask-image: none;
-  }
-
-  .ticker-track {
-    animation: none;
+    touch-action: auto;
+    cursor: auto;
   }
 
   .ticker-group[aria-hidden="true"] {
@@ -877,7 +1041,105 @@ button.game:focus-visible {
 .teams {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 16px 24px;
+  gap: 12px 24px;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+/* Temporary: the "where does team news go" switch. */
+.try-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.try-switch button {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.try-switch button:first-of-type {
+  border-radius: 999px 0 0 999px;
+}
+
+.try-switch button:last-of-type {
+  margin-left: -1px;
+  border-radius: 0 999px 999px 0;
+}
+
+.try-switch button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.team-head {
+  margin-bottom: 2px;
+}
+
+.team-clock {
+  margin-left: 8px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.team-situation .team-down {
+  margin-top: 0;
+}
+
+.result {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--line);
+  color: var(--fg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.result.win {
+  background: var(--ok);
+  color: var(--card);
+}
+
+.result.loss {
+  background: var(--live);
+  color: #ffffff;
+}
+
+.team-news {
+  margin-top: 2px;
+  font-size: 0.9375rem;
+}
+
+.team-news summary {
+  width: fit-content;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.team-news .news {
+  margin-top: 4px;
 }
 
 .sports {

@@ -9,7 +9,10 @@ export const sports = $state({
   teams: null, // null until the first answer
   featured: null, // the league section; null hides it
   failed: false, // the latest request failed
+  now: Date.now(), // ticks each minute, so games move from list to cards on time
 });
+
+const TICK_MS = 60 * 1000;
 
 const MIN_WAIT_S = 60;
 const MAX_WAIT_S = 1800;
@@ -41,9 +44,16 @@ export function startSports() {
 
   // Phones pause timers in background tabs; catch up when the page returns.
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - lastRun > waitMs) {
+    if (document.hidden) {
+      return;
+    }
+    sports.now = Date.now();
+    if (Date.now() - lastRun > waitMs) {
       refresh();
     }
   });
+  setInterval(() => {
+    sports.now = Date.now();
+  }, TICK_MS);
   refresh();
 }

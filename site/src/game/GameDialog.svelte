@@ -121,15 +121,16 @@
             </p>
           {/if}
           {#if game.winProbability}
-            {@const { away, home } = game.winProbability}
+            {const chance = $derived(game.winProbability)}
             <div class="win-chance">
               <p class="win-label">
                 Win chance: {game.away.abbr}
-                {away}% · {game.home.abbr}
-                {home}%
+                {chance.away}% · {game.home.abbr}
+                {chance.home}%
               </p>
               <div class="win-bar" aria-hidden="true">
-                <span class="win-away" style:width="{away}%"></span><span class="win-home"></span>
+                <span class="win-away" style:width="{chance.away}%"></span><span class="win-home"
+                ></span>
               </div>
             </div>
           {/if}
@@ -171,10 +172,8 @@
           </p>
           <ol class="plays">
             {#each game.drive.plays as play}
-              {@const label = when(
-                play.period ? periodName(play.period) : "",
-                play.clock,
-                play.downDistance,
+              {const label = $derived(
+                when(play.period ? periodName(play.period) : "", play.clock, play.downDistance),
               )}
               <li>
                 {#if label}<span class="cell-sub">{label}</span>{/if}<span class="play-text"

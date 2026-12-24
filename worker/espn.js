@@ -17,9 +17,11 @@
 //     opponentScore, detail, situation }
 //
 // getDayGames() resolves to every game in a league on one day:
-//   [{ date, state: "pre" | "in" | "post", detail, situation, broadcast,
+//   [{ id, date, state: "pre" | "in" | "post", detail, situation, broadcast,
 //      away: Side, home: Side }]   Side = { abbr, name, score, winner }
 //   broadcast is the TV channel(s), e.g. "ESPN, ABC", or null.
+// getWeekGames() resolves to the current week's games (football), in the same
+// form: { label: "Week 16", games: [...] }.
 //
 // situation is null except during a game, and then only for the parts ESPN
 // gives (football: who has the ball, down and distance):
@@ -150,6 +152,28 @@ export async function getDayGames(league, day) {
   const scoreboard = await getJson(
     `${BASE}/${LEAGUE_PATHS[league]}/scoreboard?dates=${day}`,
   );
+  return scoreboardGames(scoreboard);
+}
+
+// The league's current week (football): ESPN's scoreboard without a date
+// answers with every game of the week it considers current, Thursday through
+// Monday, and moves on to the next week by itself early in the week.
+// Resolves to { label: "Week 16" | "Wild Card" | …, games: [as getDayGames] }.
+export async function getWeekGames(league) {
+  const scoreboard = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/scoreboard`);
+  const seasonType = String(scoreboard.season?.type ?? "");
+  const week = String(scoreboard.week?.number ?? "");
+  // The calendar names the week: "Week 16", or "Wild Card" in the playoffs.
+  const entry = (scoreboard.leagues?.[0]?.calendar ?? [])
+    .find((type) => String(type.value) === seasonType)
+    ?.entries?.find((e) => String(e.value) === week);
+  return {
+    label: entry?.label ?? (week ? `Week ${week}` : null),
+    games: scoreboardGames(scoreboard),
+  };
+}
+
+function scoreboardGames(scoreboard) {
   const side = (competitor) => ({
     abbr: competitor?.team?.abbreviation ?? "?",
     name: competitor?.team?.shortDisplayName ?? competitor?.team?.displayName ?? "?",
@@ -168,6 +192,8 @@ export async function getDayGames(league, day) {
       return {
         id: String(event.id),
         date: new Date(time).toISOString(),
+        // False while the kickoff time is still "TBD" (late-season flex games).
+        timeValid: event.timeValid !== false,
         state: type.state ?? "pre",
         detail: type.shortDetail ?? type.description ?? "",
         situation: situationOf(competition),

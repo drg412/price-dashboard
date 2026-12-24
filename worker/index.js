@@ -10,9 +10,11 @@
 //   {
 //     updated, refresh_seconds,
 //     teams: [...],     // local teams: scores in season, news out of season
-//     featured: {       // one league: today's games, or news if there are none
-//       league: "NFL", games: [...], news: [...]
+//     featured: {       // one league: the week's (or day's) games, plus news
+//       league: "NFL", week: "Week 16" | null, games: [...], news: [...]
 //     } | null
+//   The page sorts the games into today's cards, upcoming and final itself,
+//   by its own clock, so they move at the right time between refreshes.
 //   }
 
 import {
@@ -20,6 +22,7 @@ import {
   getGameDetail,
   getLeagueNews,
   getTeam,
+  getWeekGames,
   isSupportedLeague,
 } from "./espn.js";
 import { getTeamNews } from "./news.js";
@@ -108,31 +111,35 @@ async function localTeam({ league, abbr }, now) {
   return team;
 }
 
+// Leagues played in weeks show the whole week; the others show the day.
+const WEEKLY_LEAGUES = new Set(["nfl"]);
+
 async function featuredLeague(league, timezone, now) {
   if (!isSupportedLeague(league)) {
     return null;
   }
-  const featured = { league: league.toUpperCase(), games: [], news: [] };
-  try {
-    featured.games = await getDayGames(league, sportsDay(timezone, now));
-  } catch {
+  const featured = { league: league.toUpperCase(), week: null, games: [], news: [] };
+  const [schedule, news] = await Promise.allSettled([
+    WEEKLY_LEAGUES.has(league)
+      ? getWeekGames(league)
+      : getDayGames(league, sportsDay(timezone, now)).then((games) => ({ label: null, games })),
+    remember(`league-news:${league}`, NEWS_TTL, () => getLeagueNews(league)),
+  ]);
+  if (schedule.status === "fulfilled") {
+    featured.week = schedule.value.label;
+    featured.games = schedule.value.games;
+  } else {
     featured.error = true;
   }
-  if (featured.games.length === 0) {
-    try {
-      featured.news = await remember(`league-news:${league}`, NEWS_TTL, () =>
-        getLeagueNews(league),
-      );
-      delete featured.error;
-    } catch {
-      featured.error = true;
-    }
+  if (news.status === "fulfilled") {
+    featured.news = news.value;
   }
   return featured;
 }
 
 // How long the answer stays fresh: a minute while a game is on or about to
-// start, five minutes on a game day, otherwise fifteen (the news interval).
+// start, five minutes when one starts within hours, otherwise fifteen (the
+// news interval).
 function refreshSeconds(teams, featured, now) {
   let seconds = 15 * 60;
   const soon = (date) => Date.parse(date) - now < 30 * MINUTE;
@@ -154,7 +161,7 @@ function refreshSeconds(teams, featured, now) {
   for (const game of featured?.games ?? []) {
     if (game.state === "in" || (game.state === "pre" && soon(game.date))) {
       seconds = Math.min(seconds, 60);
-    } else if (game.state === "pre") {
+    } else if (game.state === "pre" && Date.parse(game.date) - now < 12 * HOUR) {
       seconds = Math.min(seconds, 5 * 60);
     }
   }
@@ -209,7 +216,7 @@ function json(body, status = 200) {
 async function sports(env, ctx) {
   const teams = parseTeams(env.TEAMS);
   const id = [
-    "v3",
+    "v4", // bump when the answer's shape changes, so old cached answers are skipped
     teams.map((t) => t.key).join(","),
     env.FEATURED_LEAGUE ?? "",
     env.TIMEZONE ?? "",

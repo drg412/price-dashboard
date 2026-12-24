@@ -1087,14 +1087,6 @@ button.game:focus-visible {
   opacity: 0.5;
 }
 
-.ticker-tag {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
 .ticker-item a {
   -webkit-user-drag: none;
 }
@@ -1123,52 +1115,6 @@ button.game:focus-visible {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 12px 24px;
-}
-
-.section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin-bottom: 12px;
-}
-
-.section-head h2 {
-  margin: 0;
-}
-
-/* Temporary: the "where does team news go" switch. */
-.try-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.try-switch button {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.try-switch button:first-of-type {
-  border-radius: 999px 0 0 999px;
-}
-
-.try-switch button:last-of-type {
-  margin-left: -1px;
-  border-radius: 0 999px 999px 0;
-}
-
-.try-switch button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-fg);
 }
 
 .team-head {

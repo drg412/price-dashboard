@@ -102,7 +102,7 @@
 
 {#snippet headline(item, copy)}
   <span class="ticker-item"
-    ><span class="ticker-tag">{item.tag}</span><NewsLink {item} tabindex={copy ? -1 : undefined} /><span
+    ><NewsLink {item} tabindex={copy ? -1 : undefined} /><span
       class="ticker-meta">{meta(item)}</span
     ></span
   >

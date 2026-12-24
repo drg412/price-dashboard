@@ -1,11 +1,10 @@
 <!-- One local team in about three short lines: name and record, then the live
      game or the last result, then the next game. Out-of-season team news sits
-     behind a News button, or in the ticker (lib/prefs.svelte.js). -->
+     behind a News button. -->
 <script>
   import { place } from "../lib/config.svelte.js";
   import { gameTime, shortDay } from "../lib/format.js";
   import { favoriteText } from "../lib/lines.js";
-  import { prefs } from "../lib/prefs.svelte.js";
   import { sports } from "../lib/sports.svelte.js";
   import BallMark from "./BallMark.svelte";
   import DownLine from "./DownLine.svelte";
@@ -41,7 +40,7 @@
     return game?.line ? favoriteText(game.line.spread, game.away, game.home) : null;
   });
   const news = $derived(
-    prefs.teamNews === "toggle" && Array.isArray(team.news) ? team.news : [],
+    Array.isArray(team.news) ? team.news : [],
   );
 </script>
 

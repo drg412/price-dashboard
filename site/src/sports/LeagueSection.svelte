@@ -6,7 +6,6 @@
   import { flip } from "svelte/animate";
   import { place } from "../lib/config.svelte.js";
   import { flipTiming, receive, send } from "../lib/motion.js";
-  import { prefs } from "../lib/prefs.svelte.js";
   import { sports } from "../lib/sports.svelte.js";
   import { arrangeWeek } from "../lib/week.js";
   import GameTile from "./GameTile.svelte";
@@ -27,28 +26,7 @@
     return featured.games.length > 0 ? `${featured.league} today` : `${featured.league} news`;
   });
 
-  // League headlines, with out-of-season team news woven in when the viewer
-  // chose to see team news in the ticker.
-  const headlines = $derived.by(() => {
-    if (!featured) {
-      return [];
-    }
-    const league = featured.news.map((item) => ({ ...item, tag: featured.league }));
-    if (prefs.teamNews !== "ticker") {
-      return league;
-    }
-    const team = (sports.teams ?? []).flatMap((t) =>
-      (t.news ?? []).map((item) => ({ ...item, tag: t.name })),
-    );
-    const mixed = [];
-    league.forEach((item, i) => {
-      mixed.push(item);
-      if (i % 2 === 1 && team.length > 0) {
-        mixed.push(team.shift());
-      }
-    });
-    return [...mixed, ...team];
-  });
+  const headlines = $derived(featured?.news ?? []);
 </script>
 
 <section class="card sports league" id="league" aria-labelledby="league-title" hidden={!featured}>

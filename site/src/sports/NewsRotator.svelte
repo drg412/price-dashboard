@@ -1,8 +1,9 @@
-<!-- A team's latest headlines, one at a time: each shows for a few seconds,
-     then fades into the next. It holds still under the mouse or keyboard
-     focus, and the "1/3 ›" button steps through by hand. With reduced motion
-     it never changes by itself. All headlines share one grid cell, so the
-     space taken is the tallest one's and nothing below jumps as they change. -->
+<!-- A team's latest headlines on one line, one at a time: each shows for a few
+     seconds, then fades into the next. A long one is cut short with "…"; the
+     mouse shows it in full, with its source and age. It holds still under the
+     mouse or keyboard focus, and the "1/3 ›" button steps through by hand.
+     With reduced motion it never changes by itself. All headlines share one
+     grid cell, so they cross-fade in place. -->
 <script>
   import { newsMeta } from "../lib/format.js";
   import { reducedMotion } from "../lib/motion.js";
@@ -62,8 +63,9 @@
     {#each items as item, i}
       <!-- Hidden ones are visibility: hidden, so neither the keyboard nor a
            screen reader lands on them. -->
+      {const meta = $derived(newsMeta(item))}
       <p class={["rotator-item", i === current && "shown"]}>
-        <NewsLink {item} /><span class="news-meta">{newsMeta(item)}</span>
+        <NewsLink {item} title={meta ? `${item.headline} (${meta})` : item.headline} />
       </p>
     {/each}
   </div>

@@ -43,6 +43,16 @@ export function gameTime(game, timezone) {
 }
 
 // "Dec 20"
+// "Sun, Dec 27".
+export function weekdayDate(iso, timezone) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(iso));
+}
+
 export function shortDay(iso, timezone) {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,

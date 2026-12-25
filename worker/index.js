@@ -1,10 +1,13 @@
 // The Worker runs only for requests that match no file in the built site
 // (dist/, built from site/). It serves
-// /api/sports and /api/game; everything else falls through to the static
-// site's 404.
+// /api/sports, /api/game and /api/team; everything else falls through to the
+// static site's 404.
 //
 // /api/game?league=nfl&id=401873138 answers with one game in full (see
 // getGameDetail in espn.js) plus refresh_seconds: 15 while it is live.
+//
+// /api/team?league=nfl&team=pit answers with one team's season, division
+// standings and headlines (see team() below).
 //
 // /api/sports answers with:
 //   {
@@ -22,7 +25,9 @@ import {
   getGameDetail,
   getGameLine,
   getLeagueNews,
+  getStandings,
   getTeam,
+  getTeamSchedule,
   getWeekGames,
   isSupportedLeague,
 } from "./espn.js";
@@ -35,6 +40,7 @@ const NEWS_TTL = 15 * MINUTE;
 const LINE_TTL = 7 * 24 * HOUR; // a finished game's closing line never changes
 const NO_LINE_TTL = HOUR; // ESPN had none; ask again later
 const TEAM_NEWS_COUNT = 6; // headlines taking turns for an out-of-season team
+const STANDINGS_TTL = 30 * MINUTE;
 const DEFAULT_TIMEZONE = "America/New_York";
 
 // Best-effort cache inside this Worker instance. Cloudflare may run several
@@ -330,13 +336,11 @@ function gameRefreshSeconds(game, now) {
   return 60 * 60;
 }
 
-async function game(url, ctx) {
-  const league = String(url.searchParams.get("league") ?? "").toLowerCase();
-  const id = String(url.searchParams.get("id") ?? "");
-  if (!isSupportedLeague(league) || !/^\d{1,12}$/.test(id)) {
-    return json({ error: "Unknown game" }, 400);
-  }
-  const key = `game|${league}|${id}`;
+// An answer that stays fresh for its own refresh_seconds, kept in this
+// instance and in Cloudflare's cache, so several open screens cost ESPN one
+// request per interval. build() resolves to the body, with updated and
+// refresh_seconds. If it fails, a stale answer beats none.
+async function cachedAnswer(key, ctx, build) {
   const cached = memory.get(key);
   if (cached && cached.expires > Date.now()) {
     return json(cached.body);
@@ -356,22 +360,16 @@ async function game(url, ctx) {
     }
   }
 
-  const now = Date.now();
-  let detail;
+  let body;
   try {
-    detail = await getGameDetail(league, id);
+    body = await build();
   } catch (error) {
     if (cached) {
-      return json(cached.body); // stale beats nothing
+      return json(cached.body);
     }
     throw error;
   }
-  const body = {
-    ...detail,
-    updated: new Date(now).toISOString(),
-    refresh_seconds: gameRefreshSeconds(detail, now),
-  };
-  memory.set(key, { body, expires: now + body.refresh_seconds * 1000 });
+  memory.set(key, { body, expires: Date.parse(body.updated) + body.refresh_seconds * 1000 });
   if (edgeCache) {
     const stored = new Response(JSON.stringify(body), {
       headers: {
@@ -382,6 +380,67 @@ async function game(url, ctx) {
     ctx.waitUntil(edgeCache.put(cacheKey, stored));
   }
   return json(body);
+}
+
+async function game(url, ctx) {
+  const league = String(url.searchParams.get("league") ?? "").toLowerCase();
+  const id = String(url.searchParams.get("id") ?? "");
+  if (!isSupportedLeague(league) || !/^\d{1,12}$/.test(id)) {
+    return json({ error: "Unknown game" }, 400);
+  }
+  return cachedAnswer(`game|${league}|${id}`, ctx, async () => {
+    const detail = await getGameDetail(league, id);
+    const now = Date.now();
+    return {
+      ...detail,
+      updated: new Date(now).toISOString(),
+      refresh_seconds: gameRefreshSeconds(detail, now),
+    };
+  });
+}
+
+// One team's page: a minute while one of its games is on or about to start,
+// otherwise fifteen (the news interval).
+function teamRefreshSeconds(games, now) {
+  const busy = games.some(
+    (g) => g.state === "in" || (g.state === "pre" && Date.parse(g.date) - now < 30 * MINUTE),
+  );
+  return busy ? 60 : 15 * 60;
+}
+
+// /api/team?league=nfl&team=pit: the team's season, its division's
+// standings and its latest headlines (see getTeamSchedule and getStandings
+// in espn.js). Standings and news are extras: the page shows without them.
+async function team(url, ctx) {
+  const league = String(url.searchParams.get("league") ?? "").toLowerCase();
+  const abbr = String(url.searchParams.get("team") ?? "").toLowerCase();
+  if (!isSupportedLeague(league) || !/^[a-z]{2,4}$/.test(abbr)) {
+    return json({ error: "Unknown team" }, 400);
+  }
+  return cachedAnswer(`team|${league}|${abbr}`, ctx, async () => {
+    const season = await getTeamSchedule(league, abbr);
+    const [standings, news] = await Promise.allSettled([
+      lasting(
+        `standings|${league}`,
+        ctx,
+        () => STANDINGS_TTL,
+        () => getStandings(league),
+      ),
+      remember(`team-news:${league}:${abbr}`, NEWS_TTL, () =>
+        getTeamNews(season.name, TEAM_NEWS_COUNT),
+      ),
+    ]);
+    const divisions = standings.status === "fulfilled" ? standings.value : [];
+    const now = Date.now();
+    return {
+      league: league.toUpperCase(),
+      ...season,
+      division: divisions.find((d) => d.rows.some((row) => row.abbr === season.abbr)) ?? null,
+      news: news.status === "fulfilled" ? news.value : [],
+      updated: new Date(now).toISOString(),
+      refresh_seconds: teamRefreshSeconds(season.games, now),
+    };
+  });
 }
 
 export default {
@@ -395,6 +454,16 @@ export default {
         return await game(url, ctx);
       } catch {
         return json({ error: "Game data unavailable" }, 502);
+      }
+    }
+    if (url.pathname === "/api/team") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+      try {
+        return await team(url, ctx);
+      } catch {
+        return json({ error: "Team data unavailable" }, 502);
       }
     }
     if (url.pathname === "/api/sports") {

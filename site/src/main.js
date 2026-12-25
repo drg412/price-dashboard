@@ -2,7 +2,7 @@
 // here as each section moves over from the plain scripts in public/.
 import "./style.css";
 import { mount } from "svelte";
-import GameDialog from "./game/GameDialog.svelte";
+import SportsDialog from "./view/SportsDialog.svelte";
 import { loadConfig } from "./lib/config.svelte.js";
 import { startSports } from "./lib/sports.svelte.js";
 import Sports from "./sports/Sports.svelte";
@@ -11,7 +11,7 @@ import Sports from "./sports/Sports.svelte";
 // item view, before the plain scripts.
 const main = document.querySelector("main");
 mount(Sports, { target: main, anchor: main.querySelector("section.watchlist") });
-mount(GameDialog, { target: document.body, anchor: document.querySelector("body > script") });
+mount(SportsDialog, { target: document.body, anchor: document.querySelector("body > script") });
 
 loadConfig();
 startSports();

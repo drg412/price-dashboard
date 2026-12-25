@@ -1,4 +1,5 @@
-<!-- One local team in about three short lines: name and record, then the live
+<!-- One local team in about three short lines: name (which opens the team's
+     page) and record, then the live
      game or the last result, then the next game. Out of season, the team's
      headlines take turns underneath (NewsRotator). -->
 <script>
@@ -10,6 +11,7 @@
   import DownLine from "./DownLine.svelte";
   import GameButton from "./GameButton.svelte";
   import NewsRotator from "./NewsRotator.svelte";
+  import TeamButton from "./TeamButton.svelte";
 
   let { team } = $props();
 
@@ -39,14 +41,19 @@
     const game = sports.featured.games?.find((g) => g.id === next.id);
     return game?.line ? favoriteText(game.line.spread, game.away, game.home) : null;
   });
-  const news = $derived(
-    Array.isArray(team.news) ? team.news : [],
-  );
+  const news = $derived(Array.isArray(team.news) ? team.news : []);
+  // team.key is "nfl:pit"; the team page needs the "pit".
+  const teamAbbr = $derived(String(team.key ?? "").split(":")[1] ?? "");
 </script>
 
 <div class="team">
   <p class="team-head">
-    <span class="team-name">{team.name}</span><span class="team-meta"
+    {#if teamAbbr}<TeamButton
+        league={team.league}
+        abbr={teamAbbr}
+        class="team-name"
+        label={`${team.name}: open team page`}>{team.name}</TeamButton
+      >{:else}<span class="team-name">{team.name}</span>{/if}<span class="team-meta"
       >{team.error ? team.league : meta}</span
     >{#if team.live}<span class="live-badge">Live</span>{/if}
   </p>

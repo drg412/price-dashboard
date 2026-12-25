@@ -13,8 +13,20 @@
 //     next: Game | null,   // next scheduled game
 //   }
 // where Game is:
-//   { date, timeValid, home, opponent, opponentName, teamScore,
-//     opponentScore, detail, situation }
+//   { id, date, timeValid, state, home, opponent, opponentName, teamScore,
+//     opponentScore, detail, situation, broadcast }
+//
+// getTeamSchedule() resolves to one team's season, every game as above:
+//   { abbr: "PIT", name: "Pittsburgh Steelers", shortName: "Steelers",
+//     record: "8-5-1" | null, standing: "2nd in AFC North" | null, games: [Game] }
+//
+// getStandings() resolves to the league's divisions, each ranked:
+//   [{ name: "AFC North", conference: "AFC", rows: [StandingRow] }]
+//   StandingRow = { abbr, name, record, pct, gamesBehind, points, gamesPlayed,
+//     streak, home, road, division, lastTen, seed, clincher, clinched }
+//   (strings as ESPN shows them, or null; points and gamesPlayed are numbers;
+//   clincher is ESPN's code, "z", "y", "e"…, and clinched its meaning,
+//   "Clinched Division", "Eliminated from Playoff Contention"…)
 //
 // getDayGames() resolves to every game in a league on one day:
 //   [{ id, date, state: "pre" | "in" | "post", detail, situation, broadcast,
@@ -228,6 +240,8 @@ function describe(event, abbr) {
       id: String(event.id),
       date: new Date(time).toISOString(),
       timeValid: event.timeValid !== false,
+      state: type.state ?? "pre",
+      broadcast: broadcastOf(competition),
       home: us.homeAway === "home",
       opponent: them.team?.abbreviation ?? "?",
       opponentName:
@@ -502,6 +516,102 @@ export async function getLeagueNews(league, limit = 10) {
     }))
     .filter((item) => item.headline && item.url.startsWith("https://"))
     .slice(0, limit);
+}
+
+export async function getTeamSchedule(league, abbr) {
+  const schedule = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/teams/${abbr}/schedule`);
+  const team = schedule.team ?? {};
+  return {
+    abbr: team.abbreviation ?? abbr.toUpperCase(),
+    name: team.displayName ?? abbr.toUpperCase(),
+    shortName: team.name ?? team.shortDisplayName ?? abbr.toUpperCase(),
+    record: team.recordSummary || null,
+    // ESPN shortens baseball's "NL Central" to "NL Cent".
+    standing: team.standingSummary?.replace(/ Cent$/, " Central") || null,
+    games: (schedule.events ?? [])
+      .map((event) => describe(event, abbr))
+      .filter(Boolean)
+      .sort((a, b) => a.time - b.time)
+      .map((described) => described.game),
+  };
+}
+
+// One team's row in the standings. ESPN names each stat; display values are
+// kept as shown ("W2", ".857", "-"), except hockey's record, which arrives as
+// "23-10-5, 51 PTS" and loses the points (they have their own column).
+function standingRow(entry) {
+  const team = entry?.team;
+  if (!team?.abbreviation) {
+    return null;
+  }
+  const stats = new Map((entry.stats ?? []).map((s) => [s.name ?? s.type, s]));
+  const shown = (name) => text(stats.get(name)?.displayValue).replace(/,\s*\d+ PTS$/i, "") || null;
+  const value = (name) => {
+    const raw = stats.get(name)?.value;
+    const number = Number(raw);
+    return raw !== null && raw !== undefined && raw !== "" && Number.isFinite(number) ? number : null;
+  };
+  return {
+    abbr: team.abbreviation,
+    name: team.shortDisplayName ?? team.displayName ?? team.abbreviation,
+    record: shown("overall"),
+    pct: shown("winPercent"),
+    gamesBehind: shown("gamesBehind"),
+    points: value("points"),
+    gamesPlayed: value("gamesPlayed"),
+    streak: shown("streak"),
+    home: shown("Home"),
+    road: shown("Road"),
+    division: shown("vs. Div.") ?? shown("Intradivision"),
+    lastTen: shown("Last Ten Games"),
+    seed: value("playoffSeed"),
+    clincher: shown("clincher"),
+    // ESPN's own words for the code, which differ by league ("y" is a
+    // division title in one, a wild card in another).
+    clinched: text(stats.get("clincher")?.description) || null,
+    // For ranking only; removed before the rows are returned.
+    rank: {
+      behind: value("gamesBehind") ?? 0,
+      winPercent: value("winPercent") ?? 0,
+    },
+  };
+}
+
+export async function getStandings(league) {
+  const data = await getJson(
+    `https://site.api.espn.com/apis/v2/sports/${LEAGUE_PATHS[league]}/standings?level=3`,
+  );
+  // ESPN lists a division's teams in no useful order. Rank them by games
+  // behind (points behind in hockey), then by win percentage (points in
+  // hockey), then by playoff seed, which carries the league's tiebreakers.
+  const strength = (row) => (league === "nhl" ? (row.points ?? 0) : row.rank.winPercent);
+  const ranked = (rows) =>
+    rows
+      .sort(
+        (a, b) =>
+          a.rank.behind - b.rank.behind ||
+          strength(b) - strength(a) ||
+          (a.seed ?? 99) - (b.seed ?? 99),
+      )
+      .map(({ rank, ...row }) => row);
+
+  const divisions = [];
+  for (const conference of data.children ?? []) {
+    for (const division of conference.children ?? []) {
+      const rows = (division.standings?.entries ?? []).map(standingRow).filter(Boolean);
+      if (rows.length > 0) {
+        divisions.push({
+          // Baseball's "National League Central" reads "NL Central".
+          name: text(division.name)
+            .replace(/^National League\b/, "NL")
+            .replace(/^American League\b/, "AL"),
+          conference: text(conference.abbreviation) || text(conference.name),
+          rows: ranked(rows),
+        });
+      }
+    }
+  }
+  return divisions;
 }
 
 export async function getTeam(league, abbr, now = Date.now()) {

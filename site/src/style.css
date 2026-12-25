@@ -744,17 +744,27 @@ button.game:focus-visible {
   transition-delay: 0.2s;
 }
 
-/* A team name that opens the team's page (TeamButton.svelte). It reads like
-   the text around it and shows it is a link on hover or keyboard focus. */
+/* A team name that opens the team's page (TeamButton.svelte). It has the
+   accent color like the page's other links: a phone has no hover to show
+   that it can be tapped. */
 .team-button {
+  position: relative;
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--accent);
   font: inherit;
   text-align: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* A finger needs more room than the text: this invisible edge takes taps too.
+   6px keeps neighbors in the division table from overlapping. */
+.team-button::after {
+  position: absolute;
+  inset: -6px -8px;
+  content: "";
 }
 
 .team-button:focus-visible {
@@ -765,7 +775,6 @@ button.game:focus-visible {
 
 @media (hover: hover) and (pointer: fine) {
   .team-button:hover {
-    color: var(--accent);
     text-decoration: underline;
     text-underline-offset: 3px;
   }

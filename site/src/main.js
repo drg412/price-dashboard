@@ -5,6 +5,7 @@ import { mount } from "svelte";
 import SportsDialog from "./view/SportsDialog.svelte";
 import { loadConfig } from "./lib/config.svelte.js";
 import { startSports } from "./lib/sports.svelte.js";
+import { keepUpToDate } from "./lib/update.js";
 import Sports from "./sports/Sports.svelte";
 
 // The sports sections go just before the watchlist; the game view after the
@@ -15,3 +16,6 @@ mount(SportsDialog, { target: document.body, anchor: document.querySelector("bod
 
 loadConfig();
 startSports();
+if (import.meta.env.PROD) {
+  keepUpToDate(); // `npm run dev` reloads by itself
+}

@@ -24,7 +24,7 @@ Standalone project. Not built on or tied to any other project.
 | Test items | Tone RH3VHS (eBay), a Ko-ken item (Shopify), Knipex Cobra 87 01 250 (camelcamelcamel), Beelink EQ14 N150 16GB/500GB (Shopify + Amazon), Teknor Apex Zero-G 6 ft leader hose (structured data) |
 | Alerts | None — items at or below target are highlighted on the dashboard |
 | Header calendar | Static month grid with today highlighted; no events |
-| Sports | Local teams (scores in season, team news out of season) plus an NFL section (the day's games, or a news ticker). ESPN public endpoints and Google News RSS via a cached route in the Cloudflare Worker |
+| Sports | Local teams (scores in season, team news out of season) plus an NFL section (the day's games, or a news ticker). ESPN public endpoints and Bing News RSS via a cached route in the Cloudflare Worker |
 
 ---
 
@@ -147,7 +147,7 @@ Clock, weather and calendar run live in the browser. Sports scores go through a 
 - [x] **Sports** — two sections, built 2026-11-15 (`worker/` serves `/api/sports`; settings are `TEAMS`, `FEATURED_LEAGUE` and `TIMEZONE` in `wrangler.jsonc`). Added 2026-12-20: live football shows who has the ball and the down and distance; tapping any game opens it in full (`/api/game` from ESPN's per-game summary: score by period, current drive, last play, win chance, scoring, team stats, leaders), refreshing every 15 seconds while live and only while open
   - **Local sports:** Steelers (NFL), Penguins (NHL), Pirates (MLB). A team in season shows scores; a team out of season shows a team news feed instead
   - **NFL:** on a day with NFL games, the scores of every game that day; on a day without, a scrolling NFL news ticker. The "day" rolls over at 4 AM so late games stay up
-  - **Team news source:** Google News' public RSS search by team name (`worker/news.js`), because ESPN has no per-team news feed; falls back to ESPN league news
+  - **Team news source:** Bing News' public RSS search by team name (`worker/news.js`), because ESPN has no per-team news feed; falls back to ESPN league news. It was Google News until 2026-12-24, but Google's links go through `news.google.com`, which can refuse a visitor's whole network; Bing's carry the article's own address
   - **Source: ESPN's public scoreboard endpoints** (`site.api.espn.com/apis/site/v2/sports/{sport}/{league}/scoreboard`)
     - Free, no API key, one consistent format across NFL, NHL, MLB, NBA, college and more
     - Unofficial: found by reverse-engineering ESPN's apps, no support, can change without notice

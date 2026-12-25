@@ -284,7 +284,7 @@ function json(body, status = 200) {
 async function sports(env, ctx) {
   const teams = parseTeams(env.TEAMS);
   const id = [
-    "v5", // bump when the answer's shape changes, so old cached answers are skipped
+    "v6", // bump when the answer's shape changes, so old cached answers are skipped
     teams.map((t) => t.key).join(","),
     env.FEATURED_LEAGUE ?? "",
     env.TIMEZONE ?? "",
@@ -417,7 +417,7 @@ async function team(url, ctx) {
   if (!isSupportedLeague(league) || !/^[a-z]{2,4}$/.test(abbr)) {
     return json({ error: "Unknown team" }, 400);
   }
-  return cachedAnswer(`team|${league}|${abbr}`, ctx, async () => {
+  return cachedAnswer(`team|v2|${league}|${abbr}`, ctx, async () => {
     const season = await getTeamSchedule(league, abbr);
     const [standings, news] = await Promise.allSettled([
       lasting(

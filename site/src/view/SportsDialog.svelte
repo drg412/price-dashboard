@@ -1,6 +1,5 @@
-<!-- One game, one team or a league's standings in full, in a dialog over the
-     page. What it shows, the address and refreshing live in
-     lib/sportsView.svelte.js. -->
+<!-- One game or one team in full, in a dialog over the page. What it shows,
+     the address and refreshing live in lib/sportsView.svelte.js. -->
 <script>
   import { onMount } from "svelte";
   import {
@@ -10,7 +9,6 @@
     sportsView,
   } from "../lib/sportsView.svelte.js";
   import GameDetail from "./GameDetail.svelte";
-  import StandingsDetail from "./StandingsDetail.svelte";
   import TeamDetail from "./TeamDetail.svelte";
 
   let dialog;
@@ -53,8 +51,6 @@
       <GameDetail game={shown.game} {header} />
     {:else if shown.team}
       <TeamDetail team={shown.team} {header} />
-    {:else if shown.standings}
-      <StandingsDetail standings={shown.standings} {header} />
     {:else}
       {@render header("Sports")}
       <p class="muted">{shown.message}</p>

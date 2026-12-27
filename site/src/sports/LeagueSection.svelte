@@ -1,17 +1,14 @@
-<!-- The featured league's week: today's games as cards, the rest of the week
-     in "Coming up" and "Final" lists, and the headlines ticker at the bottom.
+<!-- The featured league, in tabs: its week, its standings and its playoff
+     picture, with the headlines ticker always at the bottom. The week shows
+     today's games as cards and the rest in "Coming up" and "Final" lists.
      Games are sorted by the page's own clock (lib/week.js), so they move to
-     the cards on game day and to Final the day after, without a reload.
-
-     TRIAL (Step 2e): the standings can be seen two ways, in tabs here and in
-     the full view ("Full view →"), until the owner picks one. -->
+     the cards on game day and to Final the day after, without a reload. -->
 <script>
   import { flip } from "svelte/animate";
   import { place } from "../lib/config.svelte.js";
   import { flipTiming, receive, send } from "../lib/motion.js";
   import { hasPlayoffPicture } from "../lib/playoffs.js";
   import { sports } from "../lib/sports.svelte.js";
-  import { openStandings, viewKey } from "../lib/sportsView.svelte.js";
   import { arrangeWeek } from "../lib/week.js";
   import StandingsPanel from "../standings/StandingsPanel.svelte";
   import GameTile from "./GameTile.svelte";
@@ -79,13 +76,6 @@
           >
         {/each}
       </div>
-      <button
-        type="button"
-        class="link-button full-view"
-        data-view={viewKey("standings", league)}
-        aria-label={`${league} standings and playoff picture: open full view`}
-        onclick={(event) => openStandings(league, event.currentTarget)}>Full view →</button
-      >
     {/if}
   </div>
   <div id="league-body" class="league-body">

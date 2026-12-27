@@ -29,7 +29,15 @@
   box-sizing: border-box;
 }
 
+/* Keep the scrollbar's space when an open dialog hides the scrollbar, or the
+   page behind would jump sideways. (No effect where scrollbars float over the
+   page, as on phones.) */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
+  min-height: 100dvh;
   margin: 0;
   padding: 16px;
   background: var(--bg);
@@ -289,8 +297,16 @@ body:has(.detail[open]) {
   overflow: hidden;
 }
 
+/* The backdrop doesn't reach the space kept for the scrollbar (see html, at
+   the top), which shows the page's base color: dim that by the same half.
+   (body fills the window, so the base color shows nowhere else.) */
+html:has(.detail[open]) {
+  background: color-mix(in srgb, var(--bg), black);
+}
+
+/* Widths in %, not vw: vw would count the space kept for the scrollbar. */
 .detail {
-  width: min(46rem, calc(100vw - 32px));
+  width: min(46rem, calc(100% - 32px));
   max-width: none;
   max-height: calc(100dvh - 32px);
   padding: 0;
@@ -564,7 +580,7 @@ body:has(.detail[open]) {
 
 @media (max-width: 30rem) {
   .detail {
-    width: 100vw;
+    width: 100%;
     max-height: 100dvh;
     height: 100dvh;
     margin: 0;
@@ -979,7 +995,7 @@ button.game:focus-visible {
   color: var(--muted);
 }
 
-/* The section's title, its tabs, and the way to the full view. */
+/* The section's title and its tabs, which wrap under it on a phone. */
 .league-head {
   display: flex;
   flex-wrap: wrap;
@@ -990,18 +1006,6 @@ button.game:focus-visible {
 
 .league-head h2 {
   margin: 0;
-}
-
-.full-view {
-  margin-left: auto;
-  font-size: 0.875rem;
-}
-
-/* On a phone the tabs get their own line, under the title and the button. */
-@container (width < 30rem) {
-  .league-head .tabs {
-    order: 1;
-  }
 }
 
 .tabs {
@@ -1052,9 +1056,9 @@ button.game:focus-visible {
   display: none;
 }
 
-/* Standings: laid out by the width of whatever holds them (the league
-   section or the dialog), not the screen's. One column on a phone, the
-   conferences side by side, or a row of four divisions for each. */
+/* Standings: laid out by the league section's width, not the screen's. One
+   column on a phone, the conferences side by side, or a row of four
+   divisions for each. */
 .standings-box {
   container-type: inline-size;
 }

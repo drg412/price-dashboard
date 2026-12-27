@@ -6,8 +6,8 @@
   import { newsMeta, timeOfDay, weekdayDate } from "../lib/format.js";
   import GameButton from "../sports/GameButton.svelte";
   import NewsLink from "../sports/NewsLink.svelte";
-  import TeamButton from "../sports/TeamButton.svelte";
-  import DataTable from "./DataTable.svelte";
+  import ClinchNotes from "../standings/ClinchNotes.svelte";
+  import DivisionTable from "../standings/DivisionTable.svelte";
   import DetailSection from "./DetailSection.svelte";
 
   let { team, header } = $props();
@@ -17,37 +17,6 @@
   const WINDOW = 10;
   const LONG_SEASON = 20;
 
-  // The standings columns for each league, after the team name.
-  const COLUMNS = {
-    NFL: [
-      ["W-L-T", "record"],
-      ["Pct", "pct"],
-      ["GB", "gamesBehind"],
-      ["Div", "division"],
-      ["Strk", "streak"],
-    ],
-    NHL: [
-      ["GP", "gamesPlayed"],
-      ["W-L-OT", "record"],
-      ["Pts", "points"],
-      ["Strk", "streak"],
-    ],
-    MLB: [
-      ["W-L", "record"],
-      ["Pct", "pct"],
-      ["GB", "gamesBehind"],
-      ["L10", "lastTen"],
-      ["Strk", "streak"],
-    ],
-    NBA: [
-      ["W-L", "record"],
-      ["Pct", "pct"],
-      ["GB", "gamesBehind"],
-      ["L10", "lastTen"],
-      ["Strk", "streak"],
-    ],
-  };
-
   const long = $derived(team.games.length > LONG_SEASON);
   const upcomingAll = $derived(team.games.filter((g) => g.state !== "post"));
   const resultsAll = $derived(team.games.filter((g) => g.state === "post").reverse());
@@ -55,14 +24,6 @@
   const results = $derived(long ? resultsAll.slice(0, WINDOW) : resultsAll);
 
   const own = $derived(team.division?.rows.find((row) => row.abbr === team.abbr) ?? null);
-  const columns = $derived(COLUMNS[team.league] ?? COLUMNS.MLB);
-  const clinchNotes = $derived([
-    ...new Map(
-      (team.division?.rows ?? [])
-        .filter((row) => row.clincher && row.clinched)
-        .map((row) => [row.clincher, row.clinched]),
-    ),
-  ]);
 
   const facts = $derived(
     [
@@ -178,37 +139,8 @@
 
 {#if team.division}
   <DetailSection title={team.division.name}>
-    <DataTable
-      caption={`${team.division.name} standings`}
-      headings={[{ label: "Team" }, ...columns.map(([label]) => ({ label, numeric: true }))]}
-    >
-      {#each team.division.rows as row (row.abbr)}
-        <tr class={row.abbr === team.abbr ? "is-team" : undefined}>
-          <td>
-            {#if row.abbr === team.abbr}
-              <strong>{row.name}</strong>
-            {:else}
-              <TeamButton
-                league={team.league}
-                abbr={row.abbr}
-                class="team-link"
-                label={`${row.name}: open team page`}>{row.name}</TeamButton
-              >
-            {/if}{#if row.clincher}<span class="clinch" title={row.clinched ?? undefined}
-                >{row.clincher}</span
-              >{/if}
-          </td>
-          {#each columns as [, field]}
-            <td class="num">{row[field] ?? "–"}</td>
-          {/each}
-        </tr>
-      {/each}
-    </DataTable>
-    {#if clinchNotes.length > 0}
-      <p class="muted small clinch-notes">
-        {clinchNotes.map(([code, meaning]) => `${code}: ${meaning}`).join(" · ")}
-      </p>
-    {/if}
+    <DivisionTable league={team.league} division={team.division} current={team.abbr} />
+    <ClinchNotes rows={team.division.rows} />
   </DetailSection>
 {/if}
 

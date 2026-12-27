@@ -1,6 +1,7 @@
-// The full view of one game or one team, opened by tapping it. The address
-// gets "#game/<league>/<id>" or "#team/<league>/<abbr>", so a saved link opens
-// it directly. Data comes from /api/game or /api/team. While the view is open
+// The full view of one game, one team or a league's standings, opened by
+// tapping it. The address gets "#game/<league>/<id>", "#team/<league>/<abbr>"
+// or "#standings/<league>", so a saved link opens it directly. Data comes from
+// /api/game, /api/team or /api/standings. While the view is open
 // it refreshes as often as the Worker says (every 15 seconds during a live
 // game), stops when it closes, and pauses while the page is in the background.
 //
@@ -10,8 +11,8 @@
 
 import { tick } from "svelte";
 
-// What the dialog shows: { message } while loading or failing, then { game }
-// or { team }. loading is true while a different game or team is on its way.
+// What the dialog shows: { message } while loading or failing, then { game },
+// { team } or { standings }. loading is true while a different one is on its way.
 export const sportsView = $state({ shown: { message: "Loading…" }, loading: false });
 
 const ROUTES = {
@@ -25,6 +26,11 @@ const ROUTES = {
     url: (league, abbr) => `/api/team?league=${league}&team=${abbr}`,
     failed: "Team details are unavailable right now. Trying again…",
   },
+  standings: {
+    pattern: /^#standings\/([a-z]{2,4})$/,
+    url: (league) => `/api/standings?league=${league}`,
+    failed: "Standings are unavailable right now. Trying again…",
+  },
 };
 
 let dialog = null;
@@ -35,8 +41,12 @@ let syncedHash = null;
 let opener = null; // what opened the view, to return focus to on close
 let leaving = false; // Close is stepping back along the trail
 
+// id is left out for a league's standings.
 export function viewKey(kind, league, id) {
-  return `${kind}/${String(league).toLowerCase()}/${String(id).toLowerCase()}`;
+  return [kind, league, id]
+    .filter((part) => part !== undefined)
+    .join("/")
+    .toLowerCase();
 }
 
 function target() {
@@ -70,6 +80,10 @@ export function openGame(league, id, element) {
 
 export function openTeam(league, abbr, element) {
   open("team", league, abbr, element);
+}
+
+export function openStandings(league, element) {
+  open("standings", league, undefined, element);
 }
 
 export function closeView() {

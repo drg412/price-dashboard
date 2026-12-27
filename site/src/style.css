@@ -979,6 +979,199 @@ button.game:focus-visible {
   color: var(--muted);
 }
 
+/* The section's title, its tabs, and the way to the full view. */
+.league-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+
+.league-head h2 {
+  margin: 0;
+}
+
+.full-view {
+  margin-left: auto;
+  font-size: 0.875rem;
+}
+
+/* On a phone the tabs get their own line, under the title and the button. */
+@container (width < 30rem) {
+  .league-head .tabs {
+    order: 1;
+  }
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tabs button {
+  min-height: 32px;
+  padding: 2px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--line);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.tabs button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tabs button:hover {
+    color: var(--fg);
+  }
+}
+
+.league-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.league-panel[hidden] {
+  display: none;
+}
+
+/* Standings: laid out by the width of whatever holds them (the league
+   section or the dialog), not the screen's. One column on a phone, the
+   conferences side by side, or a row of four divisions for each. */
+.standings-box {
+  container-type: inline-size;
+}
+
+.standings,
+.standings-conference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 28px;
+}
+
+@container (width >= 40rem) {
+  .standings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (width >= 64rem) {
+  .standings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .standings-conference {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Playoff picture: the first round as small cards, then the hunt. */
+.picture-note {
+  margin-bottom: 10px;
+}
+
+.picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px 32px;
+}
+
+@container (width >= 40rem) {
+  .picture {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.matchups,
+.hunt {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matchups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.matchup {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.matchup-label,
+.hunt-title {
+  margin: 0 0 2px;
+  padding: 0 4px;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Seed, team, record; in the hunt also how far back. */
+.seed-line,
+.hunt-row {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hunt-row {
+  grid-template-columns: 1.25rem minmax(0, 1fr) 3rem 7rem;
+}
+
+.seed-line.is-team,
+.hunt-row.is-team {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.seed,
+.seed-record,
+.hunt-distance {
+  color: var(--muted);
+}
+
+.seed {
+  text-align: right;
+}
+
+.seed-record {
+  white-space: nowrap;
+}
+
+.hunt-title {
+  margin-top: 14px;
+}
+
+.hunt-out {
+  margin-top: 10px;
+  padding: 0 4px;
+}
+
 /* "Coming up" and "Final" side by side when there is room. */
 .slates {
   display: grid;

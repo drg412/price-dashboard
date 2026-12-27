@@ -1,13 +1,16 @@
 // The Worker runs only for requests that match no file in the built site
 // (dist/, built from site/). It serves
-// /api/sports, /api/game and /api/team; everything else falls through to the
-// static site's 404.
+// /api/sports, /api/game, /api/team and /api/standings; everything else falls
+// through to the static site's 404.
 //
 // /api/game?league=nfl&id=401873138 answers with one game in full (see
 // getGameDetail in espn.js) plus refresh_seconds: 15 while it is live.
 //
 // /api/team?league=nfl&team=pit answers with one team's season, division
 // standings and headlines (see team() below).
+//
+// /api/standings?league=nfl answers with every division, each ranked, with
+// playoff seeds and clinch codes (see getStandings in espn.js).
 //
 // /api/sports answers with:
 //   {
@@ -40,7 +43,7 @@ const NEWS_TTL = 15 * MINUTE;
 const LINE_TTL = 7 * 24 * HOUR; // a finished game's closing line never changes
 const NO_LINE_TTL = HOUR; // ESPN had none; ask again later
 const TEAM_NEWS_COUNT = 6; // headlines taking turns for an out-of-season team
-const STANDINGS_TTL = 30 * MINUTE;
+const STANDINGS_TTL = 15 * MINUTE;
 const DEFAULT_TIMEZONE = "America/New_York";
 
 // Best-effort cache inside this Worker instance. Cloudflare may run several
@@ -399,6 +402,28 @@ async function game(url, ctx) {
   });
 }
 
+// Shared by the league's standings and every team's page.
+function leagueStandings(league, ctx) {
+  return lasting(
+    `standings|${league}`,
+    ctx,
+    () => STANDINGS_TTL,
+    () => getStandings(league),
+  );
+}
+
+async function standings(url, ctx) {
+  const league = String(url.searchParams.get("league") ?? "").toLowerCase();
+  if (!isSupportedLeague(league)) {
+    return json({ error: "Unknown league" }, 400);
+  }
+  return json({
+    league: league.toUpperCase(),
+    divisions: await leagueStandings(league, ctx),
+    refresh_seconds: STANDINGS_TTL / 1000,
+  });
+}
+
 // One team's page: a minute while one of its games is on or about to start,
 // otherwise fifteen (the news interval).
 function teamRefreshSeconds(games, now) {
@@ -420,12 +445,7 @@ async function team(url, ctx) {
   return cachedAnswer(`team|v2|${league}|${abbr}`, ctx, async () => {
     const season = await getTeamSchedule(league, abbr);
     const [standings, news] = await Promise.allSettled([
-      lasting(
-        `standings|${league}`,
-        ctx,
-        () => STANDINGS_TTL,
-        () => getStandings(league),
-      ),
+      leagueStandings(league, ctx),
       remember(`team-news:${league}:${abbr}`, NEWS_TTL, () =>
         getTeamNews(season.name, TEAM_NEWS_COUNT),
       ),
@@ -443,39 +463,30 @@ async function team(url, ctx) {
   });
 }
 
+const ROUTES = {
+  "/api/sports": { answer: (url, env, ctx) => sports(env, ctx), failed: "Sports data unavailable" },
+  "/api/game": { answer: (url, env, ctx) => game(url, ctx), failed: "Game data unavailable" },
+  "/api/team": { answer: (url, env, ctx) => team(url, ctx), failed: "Team data unavailable" },
+  "/api/standings": {
+    answer: (url, env, ctx) => standings(url, ctx),
+    failed: "Standings unavailable",
+  },
+};
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/game") {
-      if (request.method !== "GET") {
-        return json({ error: "Method not allowed" }, 405);
-      }
-      try {
-        return await game(url, ctx);
-      } catch {
-        return json({ error: "Game data unavailable" }, 502);
-      }
+    const route = Object.hasOwn(ROUTES, url.pathname) ? ROUTES[url.pathname] : null;
+    if (!route) {
+      return env.ASSETS.fetch(request);
     }
-    if (url.pathname === "/api/team") {
-      if (request.method !== "GET") {
-        return json({ error: "Method not allowed" }, 405);
-      }
-      try {
-        return await team(url, ctx);
-      } catch {
-        return json({ error: "Team data unavailable" }, 502);
-      }
+    if (request.method !== "GET") {
+      return json({ error: "Method not allowed" }, 405);
     }
-    if (url.pathname === "/api/sports") {
-      if (request.method !== "GET") {
-        return json({ error: "Method not allowed" }, 405);
-      }
-      try {
-        return await sports(env, ctx);
-      } catch {
-        return json({ error: "Sports data unavailable" }, 502);
-      }
+    try {
+      return await route.answer(url, env, ctx);
+    } catch {
+      return json({ error: route.failed }, 502);
     }
-    return env.ASSETS.fetch(request);
   },
 };

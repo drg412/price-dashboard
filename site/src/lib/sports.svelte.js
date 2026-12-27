@@ -12,6 +12,12 @@ export const sports = $state({
   now: Date.now(), // ticks each minute, so games move from list to cards on time
 });
 
+// Is this one of the local teams? They are picked out in the standings.
+export function isLocalTeam(league, abbr) {
+  const key = `${league}:${abbr}`.toLowerCase();
+  return sports.teams?.some((team) => team.key === key) ?? false;
+}
+
 const TICK_MS = 60 * 1000;
 
 const MIN_WAIT_S = 60;

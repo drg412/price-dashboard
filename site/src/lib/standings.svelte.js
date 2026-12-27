@@ -1,6 +1,6 @@
 // The standings behind the league section's Standings and Playoffs tabs, from
-// /api/standings (served by the Worker). Asked for only while one of those
-// tabs is open.
+// /api/standings (served by the Worker). Loaded along with the games, not at
+// the first press of a tab, so the tabs open at once.
 
 import { loadJson } from "./config.svelte.js";
 

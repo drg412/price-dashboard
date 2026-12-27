@@ -9,6 +9,7 @@
   import { flipTiming, receive, send } from "../lib/motion.js";
   import { hasPlayoffPicture } from "../lib/playoffs.js";
   import { sports } from "../lib/sports.svelte.js";
+  import { followStandings, standings } from "../lib/standings.svelte.js";
   import { arrangeWeek } from "../lib/week.js";
   import StandingsPanel from "../standings/StandingsPanel.svelte";
   import GameTile from "./GameTile.svelte";
@@ -44,6 +45,17 @@
   );
   let chosen = $state("games");
   const tab = $derived(tabs.some(([id]) => id === chosen) ? chosen : "games");
+
+  // hasTabs is a plain true or false on purpose: tabs is a new list after
+  // every refresh of the games, and would restart the standings each time.
+  const hasTabs = $derived(tabs.length > 0);
+  $effect(() => (hasTabs ? followStandings(league) : undefined));
+
+  // What is on show. A tab pressed before the standings have arrived leaves
+  // the games up until then: an empty section would collapse and pull
+  // everything below it up the page.
+  const ready = $derived(standings.league === league || standings.failed);
+  const shown = $derived(ready ? tab : "games");
 
   // The usual keys for tabs: arrows move along them, Home and End to the ends.
   function onTabKey(event) {
@@ -84,11 +96,12 @@
         <!-- Hidden, not removed, on the other tabs: taking the games out and
              putting them back would play all their fly-in animations. -->
         <div
-          class="league-panel"
+          class={["league-panel", shown !== tab && "is-loading"]}
           id="league-games"
           role="tabpanel"
           aria-labelledby="league-tab-games"
-          hidden={tab !== "games"}
+          aria-busy={shown !== tab}
+          hidden={shown !== "games"}
         >
           {#if week.cards.length > 0}
             <div class="slate today">
@@ -118,9 +131,9 @@
             </div>
           {/if}
         </div>
-        {#if tab !== "games"}
-          <div id="league-standings" role="tabpanel" aria-labelledby={`league-tab-${tab}`}>
-            <StandingsPanel {league} show={tab} />
+        {#if shown !== "games"}
+          <div id="league-standings" role="tabpanel" aria-labelledby={`league-tab-${shown}`}>
+            <StandingsPanel {league} show={shown} />
           </div>
         {/if}
       {/if}

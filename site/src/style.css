@@ -749,13 +749,15 @@ button.game:focus-visible {
   color: var(--muted);
 }
 
-/* While another game or team loads, the old one dims (after a moment, so a
-   quick answer doesn't flicker). */
-.detail-body {
+/* While what was asked for loads (another game or team, or the standings), the
+   old content stays and dims (after a moment, so a quick answer doesn't
+   flicker). */
+.detail-body,
+.league-panel {
   transition: opacity 0.15s ease;
 }
 
-.detail-body.is-loading {
+.is-loading {
   opacity: 0.5;
   transition-delay: 0.2s;
 }

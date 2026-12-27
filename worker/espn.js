@@ -55,10 +55,21 @@
 //     scoring: [{ period, clock, team, text, away, home }],
 //     stats: [{ label, away, home }],
 //     leaders: [{ category, away: Leader | null, home: Leader | null }],
+//     box: { away: [StatGroup], home: [StatGroup] } | null,   // player by player
+//     article: { kind: "Preview" | "Recap", headline, summary, url, source,
+//       published } | null,
+//     videos: [{ headline, url, seconds }],
 //     line }
-//   GameSide = { abbr, name, record, score, linescores: [number], hasBall }
+//   GameSide = { id, abbr, name, record, score, linescores: [number], hasBall }
 //   Play = { period, clock, downDistance, text }   Leader = { name, value }
+//   StatGroup = { title: "Passing", columns: ["C/ATT", "YDS"],
+//     rows: [{ name, position, values: ["16/28", "114"] }] }
 // Game ids come from the id field of getDayGames() and getTeam() games.
+//
+// getTeamInjuries() resolves to one team's injury report, by GameSide id:
+//   { players: [{ name, position, injury: "Shoulder (right)", status: "Out" }],
+//     notInjured: [{ name, position }],   // held out by the coach
+//     partial }   // true: ESPN's list was full, so older injuries may be missing
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 
@@ -339,6 +350,125 @@ const DRIVE_PLAYS_SHOWN = 12;
 
 const text = (value) => String(value ?? "").trim();
 
+// ESPN still writes some links with http; its pages all answer on https.
+function secureUrl(href) {
+  const url = text(href).replace(/^http:\/\//, "https://");
+  return url.startsWith("https://") ? url : null;
+}
+
+// The player box score: for each league, the tables to show, ESPN's groups
+// that go into each, and the columns worth their space on a phone, by ESPN's
+// label (or [ESPN's label, ours]). Hockey's "S" is shots; ESPN's "SOG" there
+// is shootout goals.
+const RETURNS = ["NO", "YDS", "AVG", "LONG", "TD"];
+const BOX_SCORE = {
+  nfl: [
+    { title: "Passing", groups: ["passing"], columns: ["C/ATT", "YDS", "TD", "INT", ["SACKS", "SACK"], "RTG"] },
+    { title: "Rushing", groups: ["rushing"], columns: ["CAR", "YDS", "AVG", "TD", "LONG"] },
+    { title: "Receiving", groups: ["receiving"], columns: ["REC", ["TGTS", "TGT"], "YDS", "TD", "LONG"] },
+    { title: "Fumbles", groups: ["fumbles"], columns: ["FUM", "LOST", "REC"] },
+    { title: "Defense", groups: ["defensive"], columns: [["TOT", "TKL"], "SOLO", ["SACKS", "SACK"], "TFL", "PD"] },
+    { title: "Interceptions", groups: ["interceptions"], columns: ["INT", "YDS", "TD"] },
+    { title: "Kicking", groups: ["kicking"], columns: ["FG", "LONG", "XP", "PTS"] },
+    { title: "Punting", groups: ["punting"], columns: ["NO", "AVG", ["In 20", "IN 20"], "LONG"] },
+    { title: "Kick returns", groups: ["kickReturns"], columns: RETURNS },
+    { title: "Punt returns", groups: ["puntReturns"], columns: RETURNS },
+  ],
+  nhl: [
+    {
+      title: "Skaters",
+      groups: ["forwards", "defenses", "skaters"],
+      columns: ["G", "A", "+/-", ["S", "SHOTS"], ["HT", "HITS"], ["BS", "BLK"], "TOI"],
+    },
+    { title: "Goalies", groups: ["goalies"], columns: ["SV", "SA", "SV%", "TOI"] },
+  ],
+  mlb: [
+    { title: "Batting", groups: ["batting"], columns: ["AB", "R", "H", "RBI", "HR", "BB", "K", "AVG"] },
+    { title: "Pitching", groups: ["pitching"], columns: ["IP", "H", "R", "ER", "BB", "K", "ERA"] },
+  ],
+  // ESPN gives basketball's only group no name.
+  nba: [{ title: "Players", groups: [""], columns: ["MIN", "PTS", "REB", "AST", "FG", "3PT", "+/-"] }],
+};
+
+function playerOf(athlete) {
+  // Football's box score has no short name, only its parts.
+  const initial = text(athlete?.firstName).charAt(0);
+  const name =
+    text(athlete?.shortName) ||
+    (initial && athlete?.lastName ? `${initial}. ${text(athlete.lastName)}` : text(athlete?.displayName));
+  return { name, position: text(athlete?.position?.abbreviation) || null };
+}
+
+function boxScoreOf(league, statistics) {
+  return BOX_SCORE[league]
+    .map(({ title, groups, columns }) => {
+      const found = (statistics ?? []).filter((g) => groups.includes(text(g.name ?? g.type)));
+      const kept = columns
+        .map((column) => (Array.isArray(column) ? column : [column, column]))
+        .filter(([label]) => found.some((g) => g.labels?.includes(label)));
+      const rows = found.flatMap((group) =>
+        (group.athletes ?? [])
+          .filter((entry) => !entry.didNotPlay && entry.stats?.length > 0)
+          .map((entry) => ({
+            ...playerOf(entry.athlete),
+            values: kept.map(([label]) => {
+              const value = text(entry.stats[group.labels.indexOf(label)]);
+              return value === "" || value === "--" ? "–" : value;
+            }),
+          }))
+          .filter((row) => row.name),
+      );
+      return { title, columns: kept.map(([, shown]) => shown), rows };
+    })
+    .filter((group) => group.rows.length > 0);
+}
+
+// The preview before a game, the recap after it. A finished game keeps its
+// preview until the recap is written; by then it says nothing new.
+function articleOf(article, state) {
+  const kind = text(article?.type);
+  const headline = text(article?.headline);
+  const url = secureUrl(article?.links?.web?.href);
+  if (!headline || !url || kind !== { pre: "Preview", post: "Recap" }[state]) {
+    return null;
+  }
+  // ESPN cuts off the dateline but not the dash after it ("PITTSBURGH — …"),
+  // and long summaries in mid-sentence.
+  const summary = text(article.description).replace(/^[\s—–-]+/, "");
+  return {
+    kind,
+    headline,
+    summary: summary && !/[.!?…)"'”’]$/.test(summary) ? `${summary}…` : summary || null,
+    url,
+    source: text(article.source) || "ESPN",
+    published: article.published ?? null,
+  };
+}
+
+// One video comes with the recap (often the game's highlights reel), the rest
+// separately; the reel goes first. ESPN doesn't have videos for every game,
+// and drops them after some days.
+const VIDEOS_SHOWN = 6;
+
+function videosOf(summary, state) {
+  if (state === "pre") {
+    return [];
+  }
+  const lead = summary.article?.type === "Recap" ? (summary.article.video ?? []) : [];
+  const videos = new Map();
+  for (const video of [...lead, ...(summary.videos ?? [])]) {
+    const url = secureUrl(video?.links?.web?.href);
+    const headline = text(video?.headline);
+    if (url && headline && !videos.has(url)) {
+      videos.set(url, { headline, url, seconds: Number(video.duration) || null });
+    }
+  }
+  const isReel = (video) => /game highlights/i.test(video.headline);
+  return [...videos.values()]
+    .sort((a, b) => Number(isReel(b)) - Number(isReel(a)))
+    .slice(0, VIDEOS_SHOWN);
+}
+
 function periodLabels(league, count) {
   const regulation = REGULATION_PERIODS[league] ?? count;
   return Array.from({ length: count }, (_, i) => {
@@ -369,6 +499,7 @@ export async function getGameDetail(league, id) {
   const sideOf = (homeAway) => {
     const c = competitors.find((x) => x.homeAway === homeAway);
     return {
+      id: text(c?.team?.id) || null,
       abbr: c?.team?.abbreviation ?? "?",
       name: c?.team?.displayName ?? c?.team?.shortDisplayName ?? "?",
       record: c?.record?.[0]?.summary ?? null,
@@ -481,6 +612,13 @@ export async function getGameDetail(league, id) {
     }))
     .filter((row) => row.away || row.home);
 
+  const boxFor = (side) =>
+    boxScoreOf(
+      league,
+      summary.boxscore?.players?.find((t) => t.team?.abbreviation === side.abbr)?.statistics,
+    );
+  const box = state === "pre" ? null : { away: boxFor(away), home: boxFor(home) };
+
   const venue = summary.gameInfo?.venue;
   const city = [venue?.address?.city, venue?.address?.state].filter(Boolean).join(", ");
 
@@ -501,7 +639,64 @@ export async function getGameDetail(league, id) {
     scoring,
     stats,
     leaders,
+    box: box && (box.away.length > 0 || box.home.length > 0) ? box : null,
+    article: articleOf(summary.article, state),
+    videos: videosOf(summary, state),
     line: lineOf(pregameOdds(summary.pickcenter), away.abbr, home.abbr),
+  };
+}
+
+// ESPN lists a team's latest 25 updates, newest first, including players now
+// cleared to play ("Active"). In football those fill most of it, so players
+// long on injured reserve drop off the end.
+const INJURY_LIST_CAP = 25;
+
+// Listed in this order; anything else (injured reserve) goes after these.
+const INJURY_STATUSES = ["Out", "Doubtful", "Questionable", "Day-To-Day"];
+
+export async function getTeamInjuries(league, teamId) {
+  // Without a valid team ESPN answers with the whole league, 8 MB for the NFL.
+  if (!/^\d+$/.test(teamId ?? "")) {
+    throw new Error("Unknown team");
+  }
+  const data = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/injuries?team=${teamId}`);
+  const updates = data.injuries ?? [];
+  const known = (value) => {
+    const said = text(value);
+    return /^not specified$/i.test(said) ? "" : said;
+  };
+  const order = (status) => (INJURY_STATUSES.indexOf(status) + 1 || INJURY_STATUSES.length + 1);
+
+  const players = [];
+  const notInjured = [];
+  for (const update of updates) {
+    const player = playerOf(update.athlete);
+    const status = text(update.status);
+    if (!player.name || !status || status === "Active") {
+      continue;
+    }
+    const { type, side, detail } = update.details ?? {};
+    if (/^coach's decision$/i.test(text(type))) {
+      notInjured.push(player);
+      continue;
+    }
+    // "Knee - Meniscus", "Left", "Surgery" → "Knee (meniscus, left, surgery)";
+    // abbreviations ("MCL") stay in capitals.
+    const [what, part] = known(type).split(" - ");
+    const more = [part, known(side), known(detail)]
+      .filter((word) => word && word !== what)
+      .map((word) => (/[A-Z]{2}/.test(word) ? word : word.toLowerCase()))
+      .join(", ");
+    players.push({
+      ...player,
+      injury: [what, more && `(${more})`].filter(Boolean).join(" ") || null,
+      status,
+    });
+  }
+  return {
+    players: players.sort((a, b) => order(a.status) - order(b.status)),
+    notInjured,
+    partial: updates.length >= INJURY_LIST_CAP,
   };
 }
 
@@ -509,12 +704,12 @@ export async function getLeagueNews(league, limit = 10) {
   const news = await getJson(`${BASE}/${LEAGUE_PATHS[league]}/news?limit=${limit}`);
   return (news.articles ?? [])
     .map((article) => ({
-      headline: String(article.headline ?? "").trim(),
-      url: String(article.links?.web?.href ?? "").replace(/^http:\/\//, "https://"),
+      headline: text(article.headline),
+      url: secureUrl(article.links?.web?.href),
       source: "ESPN",
       published: article.published ?? null,
     }))
-    .filter((item) => item.headline && item.url.startsWith("https://"))
+    .filter((item) => item.headline && item.url)
     .slice(0, limit);
 }
 

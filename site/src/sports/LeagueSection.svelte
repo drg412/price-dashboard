@@ -15,6 +15,7 @@
   import GameTile from "./GameTile.svelte";
   import NewsTicker from "./NewsTicker.svelte";
   import Slate from "./Slate.svelte";
+  import Tabs from "./Tabs.svelte";
 
   const featured = $derived(sports.featured);
   const week = $derived(
@@ -56,38 +57,20 @@
   // everything below it up the page.
   const ready = $derived(standings.league === league || standings.failed);
   const shown = $derived(ready ? tab : "games");
-
-  // The usual keys for tabs: arrows move along them, Home and End to the ends.
-  function onTabKey(event) {
-    const at = tabs.findIndex(([id]) => id === tab);
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[event.key];
-    if (to === undefined) {
-      return;
-    }
-    event.preventDefault();
-    chosen = tabs[(to + tabs.length) % tabs.length][0];
-    document.getElementById(`league-tab-${chosen}`)?.focus();
-  }
 </script>
 
 <section class="card sports league" id="league" aria-labelledby="league-title" hidden={!featured}>
   <div class="league-head">
     <h2 id="league-title">{title}</h2>
     {#if tabs.length > 0}
-      <div class="tabs" role="tablist" aria-labelledby="league-title">
-        {#each tabs as [id, label] (id)}
-          <button
-            type="button"
-            role="tab"
-            id={`league-tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={id === "games" ? "league-games" : "league-standings"}
-            tabindex={tab === id ? 0 : -1}
-            onclick={() => (chosen = id)}
-            onkeydown={onTabKey}>{label}</button
-          >
-        {/each}
-      </div>
+      <Tabs
+        {tabs}
+        selected={tab}
+        onselect={(id) => (chosen = id)}
+        prefix="league-tab"
+        panelId={(id) => (id === "games" ? "league-games" : "league-standings")}
+        aria-labelledby="league-title"
+      />
     {/if}
   </div>
   <div id="league-body" class="league-body">

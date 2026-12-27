@@ -1,14 +1,19 @@
-<!-- One game in full: score, live situation, drive, scoring, betting line,
-     stats, leaders. Shown in SportsDialog; the team names open each team. -->
+<!-- One game in full: score, live situation, preview or recap, highlights,
+     drive, scoring, betting line, injuries, stats, leaders, and last, as it is
+     the longest, every player. Shown in SportsDialog; the team names open each
+     team. -->
 <script>
   import { place } from "../lib/config.svelte.js";
-  import { gameTime } from "../lib/format.js";
+  import { gameTime, newsMeta, videoLength } from "../lib/format.js";
   import { favoriteText, resultText } from "../lib/lines.js";
   import BallMark from "../sports/BallMark.svelte";
   import DownLine from "../sports/DownLine.svelte";
+  import NewsLink from "../sports/NewsLink.svelte";
   import TeamButton from "../sports/TeamButton.svelte";
+  import BoxScore from "./BoxScore.svelte";
   import DataTable from "./DataTable.svelte";
   import DetailSection from "./DetailSection.svelte";
+  import InjuryReport from "./InjuryReport.svelte";
 
   let { game, header } = $props();
 
@@ -132,6 +137,31 @@
   </div>
 {/if}
 
+{#if game.article}
+  <DetailSection title={game.article.kind}>
+    <div class="story">
+      <NewsLink item={game.article} />
+      {#if game.article.summary}<p class="story-summary">{game.article.summary}</p>{/if}
+      <span class="news-meta">{newsMeta(game.article)}</span>
+    </div>
+  </DetailSection>
+{/if}
+
+{#if game.videos.length > 0}
+  <DetailSection title="Highlights">
+    <ul class="videos story">
+      {#each game.videos as video (video.url)}
+        <li>
+          <NewsLink item={video} />{#if video.seconds}{" "}<span class="muted small"
+              >{videoLength(video.seconds)}</span
+            >{/if}
+        </li>
+      {/each}
+    </ul>
+    <p class="muted small">Videos open on ESPN.</p>
+  </DetailSection>
+{/if}
+
 {#if game.periods.length > 0}
   <DetailSection title="Score by period">
     <DataTable
@@ -209,6 +239,12 @@
   </DetailSection>
 {/if}
 
+{#if game.injuries}
+  <DetailSection title="Injuries">
+    <InjuryReport {game} />
+  </DetailSection>
+{/if}
+
 {#if game.state !== "pre" && game.stats.length > 0}
   <DetailSection title="Team stats">
     <DataTable
@@ -262,5 +298,14 @@
         <dd>{value}</dd>
       {/each}
     </dl>
+  </DetailSection>
+{/if}
+
+{#if game.box}
+  <DetailSection title="Box score">
+    <!-- Keyed: another game starts on its own team, not the one picked here. -->
+    {#key game.id}
+      <BoxScore {game} />
+    {/key}
   </DetailSection>
 {/if}

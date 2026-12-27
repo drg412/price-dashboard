@@ -4,7 +4,8 @@
 // through to the static site's 404.
 //
 // /api/game?league=nfl&id=401873138 answers with one game in full (see
-// getGameDetail in espn.js) plus refresh_seconds: 15 while it is live.
+// getGameDetail in espn.js) plus refresh_seconds: 15 while it is live, and
+// before the game injuries: { away, home } (see getTeamInjuries), else null.
 //
 // /api/team?league=nfl&team=pit answers with one team's season, division
 // standings and headlines (see team() below).
@@ -30,6 +31,7 @@ import {
   getLeagueNews,
   getStandings,
   getTeam,
+  getTeamInjuries,
   getTeamSchedule,
   getWeekGames,
   isSupportedLeague,
@@ -44,6 +46,7 @@ const LINE_TTL = 7 * 24 * HOUR; // a finished game's closing line never changes
 const NO_LINE_TTL = HOUR; // ESPN had none; ask again later
 const TEAM_NEWS_COUNT = 6; // headlines taking turns for an out-of-season team
 const STANDINGS_TTL = 15 * MINUTE;
+const INJURIES_TTL = 15 * MINUTE;
 const DEFAULT_TIMEZONE = "America/New_York";
 
 // Best-effort cache inside this Worker instance. Cloudflare may run several
@@ -327,8 +330,9 @@ async function sports(env, ctx) {
 }
 
 // One game in full. Fresh for 15 seconds while it is live, a minute when it is
-// about to start, otherwise longer. Cached like /api/sports, so several open
-// screens cost ESPN one request per interval.
+// about to start, ten in the hours after it, when the recap and highlights
+// come in, otherwise longer. Cached like /api/sports, so several open screens
+// cost ESPN one request per interval.
 function gameRefreshSeconds(game, now) {
   if (game.state === "in") {
     return 15;
@@ -336,7 +340,21 @@ function gameRefreshSeconds(game, now) {
   if (game.state === "pre") {
     return Date.parse(game.date) - now < 30 * MINUTE ? 60 : 5 * 60;
   }
-  return 60 * 60;
+  return now - Date.parse(game.date) < 12 * 60 * MINUTE ? 10 * 60 : 60 * 60;
+}
+
+// Both teams' injury reports. An extra: the game shows without them, and one
+// team's shows without the other's.
+async function injuryReports(league, game, ctx) {
+  const [away, home] = await Promise.allSettled(
+    [game.away.id, game.home.id].map((id) =>
+      lasting(`injuries|${league}|${id}`, ctx, () => INJURIES_TTL, () => getTeamInjuries(league, id)),
+    ),
+  );
+  if (away.status === "rejected" && home.status === "rejected") {
+    return null;
+  }
+  return { away: away.value ?? null, home: home.value ?? null };
 }
 
 // An answer that stays fresh for its own refresh_seconds, kept in this
@@ -391,11 +409,14 @@ async function game(url, ctx) {
   if (!isSupportedLeague(league) || !/^\d{1,12}$/.test(id)) {
     return json({ error: "Unknown game" }, 400);
   }
-  return cachedAnswer(`game|${league}|${id}`, ctx, async () => {
+  // "v2": bump when the answer's shape changes, so old cached answers are skipped.
+  return cachedAnswer(`game|v2|${league}|${id}`, ctx, async () => {
     const detail = await getGameDetail(league, id);
+    const injuries = detail.state === "pre" ? await injuryReports(league, detail, ctx) : null;
     const now = Date.now();
     return {
       ...detail,
+      injuries,
       updated: new Date(now).toISOString(),
       refresh_seconds: gameRefreshSeconds(detail, now),
     };

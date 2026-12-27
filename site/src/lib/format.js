@@ -80,6 +80,11 @@ export function timeAgo(isoTime) {
   return `${Math.round(hours / 24)} days ago`;
 }
 
+// A video's length: "0:59", "12:05".
+export function videoLength(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(Math.round(seconds) % 60).padStart(2, "0")}`;
+}
+
 // The small line under a headline: "ESPN · 3 h ago".
 export function newsMeta(item) {
   return [item.source, item.published ? timeAgo(item.published) : ""].filter(Boolean).join(" · ");

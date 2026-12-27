@@ -905,6 +905,88 @@ button.game:focus-visible {
   margin-top: 10px;
 }
 
+/* A preview, a recap or a video: the headline opens it. */
+.story a {
+  color: var(--accent);
+}
+
+.story-summary {
+  margin-top: 4px;
+  font-size: 0.9375rem;
+}
+
+.videos {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.videos li + li {
+  margin-top: 8px;
+}
+
+/* Both teams' injuries: one above the other, side by side where there is room
+   (.standings-box is the container). */
+.injuries {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px 28px;
+}
+
+@container (width >= 40rem) {
+  .injuries {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.injuries h4 {
+  margin: 0 0 4px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.injuries td:first-child {
+  white-space: nowrap;
+}
+
+.injuries-note {
+  margin-top: 10px;
+}
+
+.player-position {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* The box score: the group's name heads the names column, which takes the
+   spare width, so the numbers sit together on the right. */
+.box-score .tabs {
+  width: fit-content;
+}
+
+.box-tables {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.box-score th:first-child {
+  width: 100%;
+  color: var(--fg);
+}
+
+.box-score td {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+.box-score .num {
+  padding-right: 0;
+  padding-left: 14px;
+}
+
 .game-detail-status .live-badge {
   margin-left: 0;
 }
